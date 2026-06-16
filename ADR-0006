@@ -4,8 +4,10 @@ Data: 15/06/2026
 Responsável: Luiz Taiguara (PO)
 Status: Aceito
 
+> Nota (15/06/2026): após esta decisão, o prazo de entrega foi adiado de 18/06 para **25/06**. A decisão NÃO muda — ela é por evidência do que roda, não pelo prazo; mais dias só reforçam que vale fazer a transição de base com revisão calma. As referências a "3 dias" abaixo são o contexto original de quando a decisão foi tomada. O plano de trabalho atualizado (núcleo + ampliação) está em docs/PO/07-roadmap-metricas/04-entrega-final-3dias.md.
+
 #Contexto
-A 3 dias da entrega, o backend está construído DUAS VEZES, em duas fundações incompatíveis entre si:
+A poucos dias da entrega (na época, 3 dias), o backend está construído DUAS VEZES, em duas fundações incompatíveis entre si:
 
 - Fundação A — linhagem `develop` / `feature/Lote-Entity` (e `feature/database-schema`, `feature/db-english-columns`, `bugfix-item-service`): SQL puro (migrations + seeds) com repositórios `Pg*Repo` escritos à mão.
 - Fundação B — `feat/fundacao-backend`: Drizzle ORM (`src/db/schema.ts`), serviços Auth/Pedido/Produto/Estoque/Lote, JWT+bcrypt+RBAC, `compose.yaml`, seed e testes.
@@ -24,7 +26,7 @@ A decisão é por EVIDÊNCIA do que roda, não por preferência:
 
 - **A Fundação B já executa o fluxo completo do MVP** (login → criar pedido multi-item → expedir item-a-item com FEFO → estoque do CEO alimentado automaticamente → status do pedido derivado), de ponta a ponta, com ~960 linhas de teste passando, `docker compose` + migrations + seed prontos.
 - **A Fundação A não executa nada disso.** `LoteService.ts` está vazio (0 bytes); não há `PedidoService`; os repositórios `Pg*Repo` consultam tabelas que não existem no schema; os enums divergem do modelo (`gestao` em vez de `gestor/solicitante`, `em_separacao` em vez do status derivado, sem `consumo`). Só o caminho legado `/items` roda.
-- **Temos 3 dias.** Entregamos a partir do que funciona, não do que precisaria ser terminado de novo.
+- **Prazo apertado (3 dias na época; 25/06 após o adiamento).** Em qualquer dos cenários, entregamos a partir do que funciona, não do que precisaria ser terminado de novo — o tempo extra vai para ampliar e endurecer o que já roda, não para reescrever a base.
 - O schema da B é 1:1 com o modelo conceitual v2 e com as regras de negócio (linha livre via `descricao_livre` + CHECK XOR, justificativa ≥ 10, índice único FEFO, sequências `PED-NNN`/`MOV-NNN`).
 
 Sobre "não commitar em main": a equipe está certa — normalmente é assim. O problema é que `main` hoje é a semente antiga abandonada. Esta decisão CONSERTA isso: a troca de fundação entra como PR revisado e, daí em diante, a regra "nada direto em main, só via PR" passa a valer de verdade para todos. Não é quebrar a higiene do git; é instituí-la.
@@ -32,7 +34,7 @@ Sobre "não commitar em main": a equipe está certa — normalmente é assim. O 
 #Alternativas Consideradas
 - **Resetar `develop` para a B e manter gitflow:** exigiria force-push em `develop` com 6 pessoas no meio do trabalho — alto risco de perder código e confundir clones. Descartado pela proximidade do prazo.
 - **Fundir o SQL da A dentro da B:** reintroduz o "split-brain" v1 na camada TypeScript da B por ~2 arquivos aproveitáveis. Em vez disso, portamos esses 2 itens cirurgicamente (gatilho + índices) numa migration nova.
-- **Terminar a Fundação A:** significaria escrever do zero PedidoService, LoteService, FEFO, auto-alimentação do CEO e toda a auth — exatamente o que a B já tem testado. Inviável em 3 dias.
+- **Terminar a Fundação A:** significaria escrever do zero PedidoService, LoteService, FEFO, auto-alimentação do CEO e toda a auth — exatamente o que a B já tem testado. Mesmo com o prazo estendido para 25/06, é reescrever o que já funciona em vez de construir por cima.
 
 #Consequências
 - Em ~meia hora de PR, todos passam a ter uma base estável e rodável (o que falta hoje). Cada dev recria seu branch a partir de `main`.

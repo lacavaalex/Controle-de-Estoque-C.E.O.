@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Guia da Equipe — Entrega Final (3 dias)</title>
+<title>Guia da Equipe — Entrega Final (até 25/06)</title>
 <style>
   :root { --ufpe:#990000; --ink:#1a1a1a; --soft:#666; --line:#e2e2e2; --bg:#fafafa; --ok:#0a7d33; --warn:#b35900; }
   * { box-sizing: border-box; }
@@ -25,7 +25,7 @@
   th { background: var(--ufpe); color: #fff; font-weight: 600; }
   tr:nth-child(even) td { background: #faf7f7; }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; color:#fff; }
-  .p-done { background: var(--ok); } .p-todo { background: var(--ufpe); } .p-cut { background: var(--warn); }
+  .p-done { background: var(--ok); } .p-todo { background: var(--ufpe); } .p-cut { background: var(--warn); } .p-new { background: #0b5cad; }
   ul, ol { margin: 6px 0 6px 0; padding-left: 22px; }
   li { margin: 3px 0; }
   .key { font-weight: 700; color: var(--ufpe); }
@@ -36,12 +36,12 @@
 <body>
 
 <h1>Entrega Final — Guia rápido da equipe</h1>
-<div class="sub">CEO-UFPE · Controle de Estoque · 3 dias (15–17/06/2026) · documento para usar durante a reunião</div>
+<div class="sub">CEO-UFPE · Controle de Estoque · prazo <strong>25/06/2026</strong> · documento para usar durante a reunião — <em>atualizado em 15/06 com o novo prazo</em></div>
 
 <div class="box alert">
-  <strong>Meta única destes 3 dias:</strong> um fluxo funcionando de ponta a ponta para mostrar ao cliente —<br>
-  <strong>login → solicitante cria pedido com vários itens → almoxarife atende item por item → estoque do CEO sobe sozinho → dashboard mostra.</strong><br>
-  Profundidade &gt; largura. O que não serve a esse fluxo, a gente corta.
+  <strong>Meta inegociável:</strong> um fluxo funcionando de ponta a ponta para mostrar ao cliente —<br>
+  <strong>login → solicitante cria pedido com vários itens → almoxarife atende item por item (FEFO) → estoque do CEO sobe sozinho → dashboard mostra.</strong><br>
+  <strong>Com o prazo agora em 25/06</strong> (≈8 dias úteis, não 3), esse núcleo continua sendo a prioridade número 1 — mas agora dá tempo de <strong>fechar com qualidade</strong> (frontend completo integrado, mais testes) e <strong>ampliar</strong> com o que antes seria cortado. Primeiro o fluxo redondo; depois a largura.
 </div>
 
 <h2>1. A decisão mais importante (por que estamos mexendo na base)</h2>
@@ -60,10 +60,10 @@
 
 <h2>2. Como o trabalho flui (sem pisar no pé um do outro)</h2>
 <ol>
-  <li><strong>Ter, manhã:</strong> Luiz abre o PR da base → <code>main</code> (a gente revisa e aprova juntos).</li>
-  <li><strong>Ter, ~2h, TODOS juntos:</strong> subir o projeto local (1 comando, ver abaixo) e percorrer o fluxo feliz juntos. É aqui que todo mundo entende a base.</li>
-  <li><strong>Depois:</strong> cada um pega <strong>um pacote</strong> (seção 4), trabalha no seu branch, e abre <strong>PRs pequenos</strong> para a <code>main</code>.</li>
-  <li><strong>Luiz</strong> faz o frontend em paralelo, contra o contrato de API.</li>
+  <li><strong>Ter 16/06, manhã:</strong> Luiz abre o PR da base → <code>main</code> (a gente revisa e aprova juntos).</li>
+  <li><strong>Ter 16/06, ~2h, TODOS juntos:</strong> subir o projeto local (1 comando, ver abaixo) e percorrer o fluxo feliz juntos. É aqui que todo mundo entende a base.</li>
+  <li><strong>Depois:</strong> cada um pega <strong>um pacote</strong> (seção 4), trabalha no seu branch, e abre <strong>PRs pequenos</strong> para a <code>main</code>. Com mais tempo, prefira PR pequeno e testado a PR grande e apressado.</li>
+  <li><strong>Luiz</strong> faz o frontend em paralelo, contra o contrato de API, e integra contra a API real conforme os PRs entram.</li>
 </ol>
 
 <h2>3. Subir o projeto local — 1 comando</h2>
@@ -80,39 +80,54 @@ bash start.sh</code></pre>
   Testes: <code>npm test</code> · Ver o banco: <code>npm run db:studio</code>
 </div>
 
-<h2>4. Os 5 pacotes a construir (escolham na reunião)</h2>
-<p>Cada pacote é uma <strong>fatia vertical</strong> (regra → serviço → rota → teste). O caminho feliz <em>já está pronto</em> na base — estes são os <strong>buracos</strong> em cima dele.</p>
+<h2>4. Os pacotes a construir (escolham na reunião)</h2>
+<p>Cada pacote é uma <strong>fatia vertical</strong> (regra → serviço → rota → teste). O caminho feliz <em>já está pronto</em> na base — estes são os <strong>buracos</strong> em cima dele. Com o prazo em 25/06, os <strong>5 primeiros são o núcleo</strong> (entregam o fluxo redondo) e os <strong>pacotes ampliados (P6–P8)</strong> usam o tempo que sobra. <span class="pill p-new">novo</span> = entrou agora que há mais tempo.</p>
 <table>
   <tr><th>#</th><th>Pacote</th><th>O que entregar</th><th>Stories (Jira)</th></tr>
   <tr>
     <td><span class="pill p-todo">P1</span></td><td><strong>Estoque CEO: consumo + ajuste</strong></td>
-    <td>Gestor do CEO abate consumo clínico e corrige saldo por recontagem. Rotas <code>POST /lotes/:id/consumo</code>, <code>PATCH /lotes/:id/ajuste</code>. Espelhar <code>LoteService.ajustarQuantidade</code> (já existe).</td>
+    <td>Gestor do CEO abate consumo clínico e corrige saldo por recontagem. Rotas <code>POST /lotes/:id/consumo</code>, <code>PATCH /lotes/:id/ajuste</code>. Espelhar <code>LoteService.ajustarQuantidade</code> (já existe). Com mais tempo, o <strong>ajuste de inventário entra de verdade</strong> (não é mais cortável).</td>
     <td>CEO-238, CEO-239</td>
   </tr>
   <tr>
     <td><span class="pill p-todo">P2</span></td><td><strong>Dashboards / KPIs</strong></td>
-    <td>Endpoint <code>GET /dashboard?setorId=</code>: total de produtos, lotes vencendo, críticos, pedidos pendentes, demanda represada. Reusar <code>domain/estoque.ts</code> (não recalcular na mão).</td>
-    <td>CEO-248, CEO-251, CEO-253</td>
+    <td>Endpoint <code>GET /dashboard?setorId=</code>: total de produtos, lotes vencendo, críticos, pedidos pendentes, demanda represada. Reusar <code>domain/estoque.ts</code> (não recalcular na mão). Ampliado: <strong>listas de vencendo/crítico</strong> e <strong>log de movimentações</strong>.</td>
+    <td>CEO-248, CEO-251, CEO-253, <span class="pill p-new">CEO-250</span>, <span class="pill p-new">CEO-252</span></td>
   </tr>
   <tr>
-    <td><span class="pill p-todo">P3</span></td><td><strong>Ciclo do lote: segregação</strong></td>
-    <td><code>LoteService.segregar()</code> + <code>POST /lotes/:id/segregar</code> + lista de segregados. Estados de validade já existem em <code>estadoValidadeLote</code> — expor no payload.</td>
-    <td>CEO-213, CEO-214</td>
+    <td><span class="pill p-todo">P3</span></td><td><strong>Ciclo do lote: segregação + alerta</strong></td>
+    <td><code>LoteService.segregar()</code> + <code>POST /lotes/:id/segregar</code> + lista de segregados. Estados de validade já existem em <code>estadoValidadeLote</code> — expor no payload. Ampliado: <strong>alerta de reposição</strong> quando chega lote de produto com demanda represada.</td>
+    <td>CEO-213, CEO-214, <span class="pill p-new">CEO-215</span></td>
   </tr>
   <tr>
     <td><span class="pill p-todo">P4</span></td><td><strong>Pedidos: robustez + teste de integração</strong></td>
-    <td>O que mais falta: <strong>teste de integração HTTP</strong> do fluxo (criar pedido → expedir → estoque CEO subiu). Abas/contadores por status e visibilidade por perfil.</td>
-    <td>CEO-245, CEO-247</td>
+    <td>O que mais falta: <strong>teste de integração HTTP</strong> do fluxo (criar pedido → expedir → estoque CEO subiu). Abas/contadores por status e visibilidade por perfil. Ampliado: fechar <strong>linha livre, demanda represada e desdobrar em lotes</strong> ponta-a-ponta + assinatura de quem retira.</td>
+    <td>CEO-245, CEO-247, <span class="pill p-new">CEO-241</span>, <span class="pill p-new">CEO-242</span>, <span class="pill p-new">CEO-244</span>, <span class="pill p-new">CEO-267</span></td>
   </tr>
   <tr>
     <td><span class="pill p-todo">P5</span></td><td><strong>Catálogo + seed + e-mail</strong></td>
-    <td>Polir CRUD de produto (validações, bloquear remoção com lote ativo), caprichar no seed de demonstração, e e-mail ao criar pedido (<span class="pill p-cut">cortável</span>).</td>
+    <td>Polir CRUD de produto (validações, bloquear remoção com lote ativo), caprichar no seed de demonstração, e e-mail ao criar pedido — que <strong>agora entrega de verdade</strong> (com o tempo extra, não fica em stub).</td>
     <td>CEO-246</td>
+  </tr>
+  <tr>
+    <td><span class="pill p-new">P6</span></td><td><strong>Frontend integrado + identidade UFPE</strong></td>
+    <td>Telas reais contra a API: login/troca de senha, Estoque HO/CEO, Novo Pedido multi-item, processamento item-a-item, Dashboard por perfil. Identidade UFPE (cor <code>#990000</code>, desktop-first) e responsivo tablet como acabamento.</td>
+    <td><span class="pill p-new">CEO-254</span>, <span class="pill p-new">CEO-255</span></td>
+  </tr>
+  <tr>
+    <td><span class="pill p-new">P7</span></td><td><strong>Catálogo profundo (HO)</strong></td>
+    <td>Ver/filtrar lotes por produto, editar/remover produto e lote com confirmação, conferência de itens danificados e nota fiscal na entrada. Backend de listar/filtrar já existe — completar UI e validações.</td>
+    <td><span class="pill p-new">CEO-230</span>, <span class="pill p-new">CEO-231</span>, <span class="pill p-new">CEO-234</span>, <span class="pill p-new">CEO-268</span>, <span class="pill p-new">CEO-269</span></td>
+  </tr>
+  <tr>
+    <td><span class="pill p-new">P8</span></td><td><strong>Gestão de usuários + extras</strong></td>
+    <td>Aba do gestor para listar/desativar/resetar senha (provisionar já existe). Gráfico de consumo mensal (com a ressalva honesta de que o piloto ainda não tem histórico — entra como esqueleto pronto para dados).</td>
+    <td><span class="pill p-new">CEO-228</span>, <span class="pill p-new">CEO-249</span></td>
   </tr>
 </table>
 
 <div class="box">
-  <strong>Já pronto na base (não refazer):</strong> login/JWT/RBAC, catálogo agregado, cadastro de produto e lote, criar pedido multi-item, expedição item-a-item com FEFO, estoque do CEO alimentado automático, status do pedido derivado.<br>
+  <strong>Já pronto na base (não refazer):</strong> login/JWT/RBAC, catálogo agregado, cadastro de produto e lote, criar pedido multi-item, expedição item-a-item com FEFO, estoque do CEO alimentado automático, status do pedido derivado, desdobramento em lotes.<br>
   <span class="pill p-done">DONE-no-PR</span> CEO-236, CEO-240, CEO-243 — código pronto, fecham quando o PR da fundação entrar.
 </div>
 
@@ -122,31 +137,34 @@ bash start.sh</code></pre>
   <ul>
     <li>A base <code>feat/fundacao-backend</code> <strong>reexpressou esse mesmo modelo em Drizzle</strong> (o ORM que escolhemos na ADR-0004) e construiu a aplicação por cima. Mesmas tabelas, mesmos enums, mesma ideia de FEFO — o esqueleto é o dele.</li>
     <li>Os <strong>índices de performance e o trigger <code>updated_at</code></strong> que ele escreveu eram melhores que a base nova (que não os tinha). Por isso foram <strong>portados</strong> para a base v2 em <code>drizzle/0003_indices_e_trigger_wallyson.sql</code> — vão acelerar justamente as consultas do dashboard (Pacote 2).</li>
-    <li>Há uma task no sprint para o Wallyson <strong>revisar/fechar</strong> esse port (a migration já está pronta como ponto de partida).</li>
+    <li>Há uma task no sprint (<strong>CEO-270</strong>) para o Wallyson <strong>revisar/fechar</strong> esse port (a migration já está pronta como ponto de partida).</li>
   </ul>
   Resumindo: o trabalho dele <strong>não foi descartado</strong> — é a fundação do modelo, e a parte mais eficiente (índices/trigger) foi mantida.
 </div>
 
-<h2>5. Cronograma</h2>
+<h2>5. Cronograma (prazo 25/06)</h2>
 <table>
   <tr><th>Quando</th><th>Quem</th><th>O quê</th></tr>
   <tr><td><strong>Seg 15/06</strong> (hoje)</td><td>Todos</td><td>Reunião: alinhar a decisão da base + escolher os pacotes</td></tr>
   <tr><td><strong>Ter 16/06</strong> manhã</td><td>Luiz</td><td>PR da base → <code>main</code> (revisado)</td></tr>
   <tr><td>Ter 16/06 ~2h</td><td><strong>Todos</strong></td><td>Subir local + percorrer o fluxo juntos (kickoff)</td></tr>
-  <tr><td>Ter 16/06 → Qua 17/06</td><td>5 devs</td><td>Pacotes 1–5 (PRs pequenos)</td></tr>
-  <tr><td>Ter 16/06 tarde</td><td>Todos</td><td>1ª integração frontend ↔ API real</td></tr>
-  <tr><td>Qua 17/06</td><td>Todos</td><td>Fechar pontas, teste de integração verde, ensaio</td></tr>
-  <tr><td><strong>Qui 18/06 até 23:59</strong></td><td>Todos</td><td>Últimos ajustes e <strong>ENTREGA do projeto</strong></td></tr>
+  <tr><td>Ter 16/06 → Sex 19/06</td><td>5 devs</td><td><strong>Núcleo</strong>: pacotes P1–P5 (PRs pequenos) — fluxo redondo verde</td></tr>
+  <tr><td>Qui 18/06 em diante</td><td>Luiz</td><td>Frontend integrado contra a API real</td></tr>
+  <tr><td>Sex 19/06</td><td>Todos</td><td><strong>Checkpoint:</strong> núcleo demonstrável de ponta a ponta (a “rede de segurança” da entrega)</td></tr>
+  <tr><td>Sáb 20/06 → Ter 23/06</td><td>Todos</td><td><strong>Ampliação</strong>: pacotes P6–P8 + Should/Could puxados; mais testes</td></tr>
+  <tr><td>Qua 24/06</td><td>Todos</td><td>Congelar escopo, polir, teste de integração verde, ensaio da demo</td></tr>
+  <tr><td><strong>Qui 25/06 até 23:59</strong></td><td>Todos</td><td>Últimos ajustes e <strong>ENTREGA do projeto</strong></td></tr>
 </table>
-<p style="font-size:12.5px;color:#666;"><strong>Prazo final: quinta 18/06 às 23:59.</strong> São 3 dias de trabalho (ter/qua/qui) — por isso profundidade &gt; largura.</p>
+<p style="font-size:12.5px;color:#666;"><strong>Prazo final: quinta 25/06 às 23:59.</strong> Antes era 3 dias; agora são ≈8 dias úteis. Por isso a estratégia muda: <strong>primeiro o núcleo redondo até 19/06 (profundidade), depois ampliar até 24/06 (largura), com 24–25 reservados para polimento e ensaio.</strong></p>
 
 <h2>6. Regras de bolso</h2>
 <ul>
   <li><code>main</code> só por <strong>PR</strong>. Rode <code>npm test</code> antes de pedir review.</li>
-  <li>PRs <strong>pequenos</strong> e por pacote — fáceis de revisar na correria.</li>
+  <li>PRs <strong>pequenos</strong> e por pacote — com mais tempo, isso fica mais fácil, não mais difícil.</li>
   <li>Mexeu no contrato de API? Avisa no grupo e atualiza <code>05-contrato-api.md</code>.</li>
   <li>Reusar as funções de <code>domain/*</code> (FEFO, status, validade) — não reescrever regra.</li>
-  <li>Ordem de corte se apertar: e-mail → UI de segregados → ajuste de inventário.</li>
+  <li><strong>Núcleo antes de ampliação:</strong> ninguém começa P6–P8 antes do fluxo P1–P5 estar verde.</li>
+  <li>Ordem de corte <em>se mesmo assim apertar</em>: gráfico de consumo mensal (sem histórico) → responsivo tablet → e-mail. O núcleo nunca cai.</li>
 </ul>
 
 <div class="footer">

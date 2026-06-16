@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dossiê do PO — Entrega Final (3 dias)</title>
+<title>Dossiê do PO — Entrega Final (até 25/06)</title>
 <style>
   :root { --ufpe:#990000; --ink:#1a1a1a; --soft:#5a5a5a; --line:#e2e2e2; --bg:#fafafa; --ok:#0a7d33; --warn:#b35900; --info:#0b5cad; }
   * { box-sizing: border-box; }
@@ -30,7 +30,7 @@
   th { background: var(--ufpe); color: #fff; font-weight: 600; }
   tr:nth-child(even) td { background: #faf7f7; }
   .pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px; color:#fff; white-space: nowrap; }
-  .p-done { background: var(--ok); } .p-todo { background: var(--ufpe); } .p-cut { background: var(--warn); } .p-info { background: var(--info); }
+  .p-done { background: var(--ok); } .p-todo { background: var(--ufpe); } .p-cut { background: var(--warn); } .p-info { background: var(--info); } .p-new { background: var(--info); }
   ul, ol { margin: 6px 0; padding-left: 22px; } li { margin: 3px 0; }
   .key { font-weight: 700; color: var(--ufpe); }
   .q { font-style: italic; color: var(--soft); }
@@ -40,9 +40,13 @@
 </head>
 <body>
 
-<h1>Dossiê do PO — Entrega Final em 3 dias</h1>
-<div class="sub">CEO-UFPE · Controle de Estoque · Luiz Taiguara (PO) · 15–17/06/2026</div>
+<h1>Dossiê do PO — Entrega Final (prazo 25/06)</h1>
+<div class="sub">CEO-UFPE · Controle de Estoque · Luiz Taiguara (PO) · prazo <strong>25/06/2026</strong> · <em>atualizado em 15/06: o prazo passou de 18/06 (3 dias) para 25/06 (≈8 dias úteis)</em></div>
 <div class="sub">Documento de estudo para a reunião: contém o diagnóstico completo, a decisão técnica e seus porquês, os pacotes de trabalho com detalhe de código, o estado do Jira e os riscos. Você deve conseguir explicar tudo isto e conduzir a divisão de tarefas com o time.</div>
+
+<div class="box info">
+  <strong>O que mudou nesta revisão:</strong> o prazo de entrega saiu de <strong>18/06 (3 dias)</strong> para <strong>25/06 (≈8 dias úteis)</strong>. O diagnóstico, a decisão da base (ADR-0006) e o estado do código <strong>continuam exatamente os mesmos</strong> — só a janela de trabalho aumentou. Por isso a estratégia ganhou duas fases: (1) garantir o <strong>núcleo redondo</strong> primeiro, como antes; (2) usar o tempo extra para <strong>profundidade (frontend integrado + testes)</strong> e <strong>largura (puxar Should/Could que seriam cortados)</strong>. Os pacotes <span class="pill p-new">novos</span> nas seções 5 e 7 são exatamente isso.
+</div>
 
 <div class="toc">
   <a href="#tldr">0. Resumo executivo (TL;DR)</a><br>
@@ -50,7 +54,7 @@
   <a href="#decisao">2. A decisão da base (e como defendê-la)</a><br>
   <a href="#arq">3. Como a base funciona (arquitetura)</a><br>
   <a href="#pronto">4. O que já está pronto</a><br>
-  <a href="#pacotes">5. Os 5 pacotes (detalhe técnico)</a><br>
+  <a href="#pacotes">5. Os pacotes (núcleo + ampliação)</a><br>
   <a href="#run">6. Como rodar e testar local</a><br>
   <a href="#jira">7. Estado do Jira (o que arrumei)</a><br>
   <a href="#crono">8. Cronograma e papéis</a><br>
@@ -60,21 +64,22 @@
 
 <h2 id="tldr">0. Resumo executivo (TL;DR)</h2>
 <ul>
-  <li><strong>Meta:</strong> um fluxo ponta-a-ponta demonstrável — <span class="key">login → pedido multi-item → almoxarife expede item-a-item (FEFO) → estoque do CEO sobe sozinho → dashboard reflete</span>.</li>
+  <li><strong>Meta inegociável:</strong> um fluxo ponta-a-ponta demonstrável — <span class="key">login → pedido multi-item → almoxarife expede item-a-item (FEFO) → estoque do CEO sobe sozinho → dashboard reflete</span>.</li>
+  <li><strong>Prazo:</strong> <span class="key">25/06</span> (era 18/06). Com ≈8 dias úteis em vez de 3, a regra muda de <em>“profundidade &gt; largura, corte o resto”</em> para <em>“núcleo redondo primeiro, depois amplie com qualidade”</em>.</li>
   <li><strong>Achado central:</strong> o backend foi feito <strong>duas vezes</strong>, em bases incompatíveis. Uma delas (<span class="key">feat/fundacao-backend</span>) <strong>já roda o fluxo inteiro, testado</strong>. A outra não roda.</li>
   <li><strong>Decisão:</strong> adotar <code>feat/fundacao-backend</code> como base única, levá-la à <code>main</code> por <strong>PR</strong>, e instituir <strong>“main só por PR”</strong>. (ADR-0006.)</li>
-  <li><strong>Faltam 5 pacotes</strong> em cima da base: consumo/ajuste do CEO, dashboards, segregação, robustez de pedidos + teste de integração, catálogo/seed/e-mail.</li>
+  <li><strong>Plano de trabalho:</strong> <strong>5 pacotes-núcleo</strong> (consumo/ajuste do CEO, dashboards, segregação, robustez de pedidos + teste de integração, catálogo/seed/e-mail) entregam o fluxo até <strong>19/06</strong>; <strong>3 pacotes de ampliação</strong> (frontend integrado + identidade UFPE, catálogo profundo, gestão de usuários + extras) usam o tempo restante até <strong>24/06</strong>.</li>
   <li><strong>Time:</strong> você (frontend + o PR da fundação na terça) + 5 devs de backend (Alex, Bruno, Kaique, Vinícius, José Romildo). Wallyson (banco) já entregou — o modelo de dados v2 é desenho dele (ver seção 4.1).</li>
-  <li><strong>Jira:</strong> já limpei — sprint <em>“Entrega Final (3 dias)”</em> ativa com as 13 stories certas, sem dono (o time escolhe na reunião).</li>
+  <li><strong>Jira:</strong> sprint <em>“Entrega Final”</em> ativa; renomeei e movi o prazo para 25/06, e <strong>puxei de volta as stories Should/Could</strong> que cabem agora. Stories sem dono — o time escolhe na reunião.</li>
 </ul>
 
 <h2 id="diag">1. Diagnóstico: as 3 fontes da verdade</h2>
 
 <h3>Documentação (docs/PO) — excelente e atual</h3>
-<p>37 user stories priorizadas em MoSCoW (25 Must / 10 Should / 2 Could), épicos EP01–EP07 com dependências claras, regras de negócio e modelo conceitual v2. <strong>Esta é a sua especificação real</strong> e está em ótimo estado. Onde houver dúvida de regra, a resposta está em <code>06-dominio-regras</code>.</p>
+<p>37 user stories priorizadas em MoSCoW (25 Must / 10 Should / 2 Could), épicos EP01–EP07 com dependências claras, regras de negócio e modelo conceitual v2. <strong>Esta é a sua especificação real</strong> e está em ótimo estado. Onde houver dúvida de regra, a resposta está em <code>06-dominio-regras</code>. Com o prazo maior, as Should/Could deixam de ser “primeiras a cortar” e viram <strong>alvos reais</strong> (ver seção 5).</p>
 
 <h3>Código — a documentação descreve muito mais do que a <code>main</code> contém</h3>
-<p>A <code>main</code> hoje é a semente antiga: <code>Item{id,name,category,quantity}</code> e <code>User</code> <strong>sem setor</strong> (e setor é base de todo o RBAC). Todo o trabalho de verdade está em <strong>branches não mergeados</strong> — e, pior, foi construído em duas linhagens que brigam entre si (seção 2).</p>
+<p>A <code>main</code> hoje é a semente antiga: <code>Item{id,name,category,quantity}</code> e <code>User</code> <strong>sem setor</strong> (e setor é base de todo o RBAC). Todo o trabalho de verdade está em <strong>branches não mergeados</strong> — e, pior, foi construído em duas linhagens que brigam entre si (seção 2). Confirmado em 15/06: a <code>main</code> não recebeu nada novo; a base que evolui é a <code>feat/fundacao-backend</code>.</p>
 
 <h3>Jira — estava bagunçado, mas continha o backlog bom</h3>
 <p>Eram 197 issues, 19 épicos (10 vazios, legado), 145 sem dono, sprint “ativa” que terminou em 10/06. O backlog limpo (EP01–EP07) existia, soterrado. <strong>Já reconciliei</strong> (seção 7).</p>
@@ -84,6 +89,7 @@
   <ul>
     <li>O mapeamento antigo <code>.jira-sync</code> (stories = CEO-212..249) está <strong>errado</strong>: CEO-212/216–221 são <em>épicos</em>; as stories vão de CEO-213 a CEO-269.</li>
     <li>A doc fala de um sistema rico; o que está em <code>main</code> é a semente. O “done” real depende do branch, não da main.</li>
+    <li>Algumas Must já implementadas na base não estavam no sprint da entrega (ex.: <code>CEO-237</code> listar estoque CEO, <code>CEO-244</code> desdobrar em lotes). Com o novo prazo, trouxe-as ao sprint para o Jira refletir o trabalho real (seção 7).</li>
   </ul>
 </div>
 
@@ -95,7 +101,7 @@
   <tr><td>Banco</td><td>SQL puro + repositórios <code>Pg*Repo</code> à mão</td><td>Drizzle ORM + <code>schema.ts</code></td></tr>
   <tr><td>Entidades</td><td>Solicitacao / Item / Usuario / EstoqueCeo</td><td>Pedido / Produto / Setor (alinhado ao modelo v2)</td></tr>
   <tr><td>Roda o fluxo feliz?</td><td><span class="pill p-cut">NÃO</span></td><td><span class="pill p-done">SIM</span></td></tr>
-  <tr><td>Testes</td><td>2 arquivos (só o item legado)</td><td>8 arquivos, ~960 linhas, na lógica que importa</td></tr>
+  <tr><td>Testes</td><td>2 arquivos (só o item legado)</td><td>9 arquivos de teste, ~960 linhas, na lógica que importa</td></tr>
   <tr><td>Infra p/ rodar</td><td>sem docker compose; SQL v2 sem código vivo</td><td>compose + migrations + seed + JWT prontos</td></tr>
 </table>
 
@@ -108,22 +114,22 @@
 </div>
 
 <div class="box info">
-  <strong>Por que isto responde ao “não commita na main” do time:</strong> normalmente eles têm razão. O detalhe é que a <code>main</code> de hoje é a versão antiga abandonada — está “morta”. Esta decisão <strong>conserta</strong> a higiene: a troca entra como PR que vocês revisam, e daí em diante a regra “nada direto na main” passa a valer de verdade. Você não está quebrando o processo; está instituindo-o. <strong>Leve o ADR-0006 impresso.</strong>
+  <strong>Por que isto responde ao “não commita na main” do time:</strong> normalmente eles têm razão. O detalhe é que a <code>main</code> de hoje é a versão antiga abandonada — está “morta”. Esta decisão <strong>conserta</strong> a higiene: a troca entra como PR que vocês revisam, e daí em diante a regra “nada direto na main” passa a valer de verdade. Você não está quebrando o processo; está instituindo-o. <strong>Leve o ADR-0006 impresso.</strong> O prazo maior só reforça: dá tempo de fazer a transição com calma e revisão de verdade.
 </div>
 
 <h3>Por que não as alternativas</h3>
 <ul>
-  <li><strong>Resetar <code>develop</code> para a B:</strong> exige force-push com 6 pessoas no meio do trabalho — risco de perder código. Descartado pelo prazo.</li>
+  <li><strong>Resetar <code>develop</code> para a B:</strong> exige force-push com 6 pessoas no meio do trabalho — risco de perder código. Descartado pelo risco (não só pelo prazo).</li>
   <li><strong>Fundir o SQL da A na B:</strong> reintroduz o split-brain v1 por ~2 arquivos aproveitáveis. Melhor portar cirurgicamente.</li>
-  <li><strong>Terminar a Fundação A:</strong> seria reescrever PedidoService, FEFO, auto-alimentação e auth — exatamente o que a B já tem testado. Inviável em 3 dias.</li>
+  <li><strong>Terminar a Fundação A:</strong> seria reescrever PedidoService, FEFO, auto-alimentação e auth — exatamente o que a B já tem testado. Mesmo com mais dias, é reescrever o que já funciona.</li>
 </ul>
 
 <h2 id="arq">3. Como a base funciona (arquitetura) — para você explicar</h2>
 <p>A base tem camadas limpas, o que permite a fan-out sem conflito:</p>
 <ul>
   <li><strong><code>domain/*</code></strong> — funções <strong>puras</strong> de regra de negócio (sem banco). Ex.: <code>planejarExpedicaoItem</code> (FEFO), <code>statusDerivadoDoPedido</code> (RN10), <code>statusProduto</code> (RN03–06), <code>estadoValidadeLote</code> (vencido/vencendo/atenção/ok). <strong>São testáveis isoladamente e devem ser reusadas — ninguém reescreve regra.</strong></li>
-  <li><strong><code>services/*</code></strong> — orquestram I/O (banco) em cima do domínio, dentro de transações. Ex.: <code>PedidoService</code>, <code>EstoqueService</code>, <code>LoteService</code>, <code>AuthService</code>.</li>
-  <li><strong><code>repositories/Pg*Repo</code></strong> — acesso ao Postgres via Drizzle.</li>
+  <li><strong><code>services/*</code></strong> — orquestram I/O (banco) em cima do domínio, dentro de transações. Ex.: <code>PedidoService</code>, <code>EstoqueService</code>, <code>LoteService</code>, <code>AuthService</code>, <code>ProdutoService</code>.</li>
+  <li><strong><code>repositories/Pg*Repo</code></strong> — acesso ao Postgres via Drizzle (<code>PgPedidoRepo</code>, <code>PgLoteRepo</code>, <code>PgProdutoRepo</code>, <code>PgMovimentacaoRepo</code>, <code>PgSetorRepo</code>, <code>PgUsuarioRepo</code>).</li>
   <li><strong><code>controller/*</code> + <code>routes/routes.ts</code></strong> — HTTP, com middleware de <code>autenticar</code> (JWT) e <code>exigir</code> (RBAC).</li>
   <li><strong><code>auth/*</code></strong> — jwt, bcrypt (<code>senha.ts</code>), guards RBAC (<code>podeVerSetor</code>, <code>podeProcessarPedidos</code>, <code>podeEditarEstoque</code>, <code>podeCriarPedido</code>).</li>
 </ul>
@@ -141,7 +147,7 @@
   <tr><td>EP07 (parcial)</td><td>estados de validade (<code>estadoValidadeLote</code>); FEFO ignora vencido/segregado</td></tr>
   <tr><td>Infra</td><td>docker compose (Postgres 5433), migrations, seed realista, fail-fast de JWT</td></tr>
 </table>
-<p><span class="pill p-done">DONE-no-PR</span> As stories <strong>CEO-236 / CEO-240 / CEO-243</strong> têm o código pronto e testado; ficam “In Progress” com comentário e fecham quando o PR da fundação (terça) entrar.</p>
+<p><span class="pill p-done">DONE-no-PR</span> As stories <strong>CEO-236 / CEO-240 / CEO-243</strong> têm o código pronto e testado; ficam “In Progress” com comentário e fecham quando o PR da fundação (terça) entrar. <strong>CEO-244</strong> (desdobrar em lotes) também já está implementada na base.</p>
 
 <h3 id="wallyson">4.1 O trabalho do Wallyson (como foi usado — para você explicar a ele)</h3>
 <div class="box go">
@@ -149,42 +155,47 @@
   <ul>
     <li><strong>O desenho do modelo de dados é dele.</strong> Ele transformou o modelo conceitual nas 7 tabelas normalizadas (setor, usuário, produto, lote, pedido, item_do_pedido, movimentação), os enums e o índice FEFO. Isso são as stories <strong>CEO-121</strong> e <strong>CEO-180</strong> (ambas <em>Done</em>). A base que mantivemos (<code>feat/fundacao-backend</code>) tem <strong>exatamente as mesmas 7 tabelas e os mesmos enums</strong> — ela reexpressou o modelo dele em Drizzle (o ORM da ADR-0004). O esqueleto do sistema é o desenho dele.</li>
     <li><strong>O que NÃO foi usado:</strong> os arquivos SQL puros e a camada TypeScript v1 daquela linhagem (que tinha ficado pela metade — <code>LoteService</code> vazio, repos apontando p/ tabelas inexistentes). Construir o fluxo em cima dela custaria dias. Por isso a base é a B.</li>
-    <li><strong>O que recuperamos da versão dele (porque era melhor):</strong> os <strong>índices de performance</strong> e o <strong>trigger <code>updated_at</code></strong> — a base B não os tinha. Foram portados em <code>drizzle/0003_indices_e_trigger_wallyson.sql</code> e vão acelerar o dashboard (Pacote 2). Ele tem uma task no sprint para revisar/fechar esse port.</li>
+    <li><strong>O que recuperamos da versão dele (porque era melhor):</strong> os <strong>índices de performance</strong> e o <strong>trigger <code>updated_at</code></strong> — a base B não os tinha. Foram portados em <code>drizzle/0003_indices_e_trigger_wallyson.sql</code> e vão acelerar o dashboard (Pacote 2). Ele tem uma task no sprint (<strong>CEO-270</strong>) para revisar/fechar esse port.</li>
   </ul>
   <p><strong>Frase para dizer a ele (verdadeira pela evidência):</strong> <span class="q">“Seu modelo de dados é a fundação do que estamos construindo — as mesmas 7 tabelas e enums. E seu índice/trigger era melhor que o da versão nova, então mantivemos. Só trocamos o SQL puro pelo Drizzle, que é o ORM que a gente decidiu na ADR.”</span></p>
 </div>
 
-<h2 id="pacotes">5. Os 5 pacotes (detalhe técnico para alocar)</h2>
-<p>Cada pacote é fatia vertical (domínio → serviço → rota → teste), baixo conflito, entra por PR. <strong>Sem dono fixo</strong> — decidam na reunião. Abaixo, o suficiente para você explicar cada um e estimar dificuldade.</p>
+<h2 id="pacotes">5. Os pacotes (núcleo + ampliação)</h2>
+<p>Cada pacote é fatia vertical (domínio → serviço → rota → teste), baixo conflito, entra por PR. <strong>Sem dono fixo</strong> — decidam na reunião. Os <strong>5 pacotes-núcleo (P1–P5)</strong> entregam o fluxo redondo e têm prioridade absoluta; os <strong>3 pacotes de ampliação (P6–P8)</strong> só começam depois que o núcleo estiver verde. As stories marcadas <span class="pill p-new">novo</span> foram puxadas de volta agora que há tempo.</p>
+
+<h3 style="color:var(--ok)">Núcleo — entrega o fluxo (alvo: 19/06)</h3>
 
 <h3><span class="pill p-todo">P1</span> Estoque do CEO: consumo + ajuste &nbsp;<span class="q">(EP03-03 / EP03-04 · CEO-238, CEO-239)</span></h3>
 <ul>
   <li><strong>Objetivo:</strong> o gestor do CEO abate consumo clínico e corrige saldo por recontagem.</li>
   <li><strong>Construir:</strong> <code>registrarConsumo(...)</code> e <code>ajustarInventario(...)</code> — transacional, gera <code>Movimentacao</code> tipo <code>consumo</code>/<code>ajuste</code> (delta). Consumo &gt; saldo → erro “Faça ajuste de inventário…”. Rotas <code>POST /lotes/:id/consumo</code>, <code>PATCH /lotes/:id/ajuste</code>.</li>
   <li><strong>Onde apoiar:</strong> <code>LoteService.ajustarQuantidade</code> já existe — mesmo padrão de transação, só novos tipos de movimentação. RBAC: reusar <code>podeEditarEstoque</code>.</li>
-  <li><strong>Dificuldade:</strong> média-baixa. <strong>Bom para quem precisa de escopo fechado</strong> (ex.: Vinícius).</li>
+  <li><strong>Dificuldade:</strong> média-baixa. <strong>Bom para quem precisa de escopo fechado</strong> (ex.: Vinícius). <em>Com o prazo maior, o ajuste de inventário (Could) entra de verdade — não é mais cortável.</em></li>
 </ul>
 
-<h3><span class="pill p-todo">P2</span> Dashboards / KPIs &nbsp;<span class="q">(EP05-01/04/06 · CEO-248, CEO-251, CEO-253)</span></h3>
+<h3><span class="pill p-todo">P2</span> Dashboards / KPIs &nbsp;<span class="q">(EP05 · CEO-248, CEO-251, CEO-253 + <span class="pill p-new">CEO-250</span>, <span class="pill p-new">CEO-252</span>)</span></h3>
 <ul>
   <li><strong>Objetivo:</strong> endpoints de agregação que o front consome por perfil.</li>
   <li><strong>Construir:</strong> <code>GET /dashboard?setorId=</code> com total de produtos, lotes vencendo (≤30/≤60d), críticos, pedidos pendentes e <strong>demanda represada</strong> (top itens <code>aguardando_reposicao</code>). <code>GET /setores/:id/pedidos?status=</code> para a fila e contadores.</li>
-  <li><strong>Onde apoiar:</strong> reusar <code>statusProduto</code> e <code>estadoValidadeLote</code> de <code>domain/estoque.ts</code> — <strong>não recalcular na mão</strong>.</li>
+  <li><strong>Ampliação:</strong> <code>CEO-250</code> listas de vencendo/crítico (drill-down dos KPIs) e <code>CEO-252</code> log de movimentações (filtrável por tipo).</li>
+  <li><strong>Onde apoiar:</strong> reusar <code>statusProduto</code> e <code>estadoValidadeLote</code> de <code>domain/estoque.ts</code> — <strong>não recalcular na mão</strong>. Os índices do Wallyson (CEO-270) aceleram estas consultas.</li>
   <li><strong>Dificuldade:</strong> média (é leitura/agregação, sem escrita → baixo risco de conflito). <strong>Encaixa em quem fez dashboard/cadastro</strong> (ex.: Bruno).</li>
 </ul>
 
-<h3><span class="pill p-todo">P3</span> Ciclo de vida do lote: segregação &nbsp;<span class="q">(EP07-01/02 · CEO-213, CEO-214)</span></h3>
+<h3><span class="pill p-todo">P3</span> Ciclo de vida do lote: segregação + alerta &nbsp;<span class="q">(EP07 · CEO-213, CEO-214 + <span class="pill p-new">CEO-215</span>)</span></h3>
 <ul>
   <li><strong>Objetivo:</strong> expor estados de validade + ação de segregar lote vencido.</li>
   <li><strong>Construir:</strong> <code>LoteService.segregar(loteId, responsavelId, observacao)</code> → estado <code>segregado</code> + <code>data_segregacao</code> + <code>Movimentacao</code> tipo <code>segregacao</code>. <code>POST /lotes/:id/segregar</code> + <code>GET /setores/:id/lotes-segregados</code>. Confirmar por teste que segregado some da expedição.</li>
+  <li><strong>Ampliação:</strong> <code>CEO-215</code> alerta de reposição — quando entra lote de um produto com pedidos <code>aguardando_reposicao</code>, avisar o almoxarife e levá-lo à fila represada.</li>
   <li><strong>Onde apoiar:</strong> <code>estadoValidadeLote</code> já existe; <code>LoteService</code> já tem entrada/ajuste como molde.</li>
   <li><strong>Dificuldade:</strong> média-baixa, escopo fechado. <strong>Bom para quem já mexeu com Lote</strong> (ex.: José Romildo).</li>
 </ul>
 
-<h3><span class="pill p-todo">P4</span> Pedidos: robustez + teste de integração &nbsp;<span class="q">(EP04-06/08 · CEO-245, CEO-247)</span></h3>
+<h3><span class="pill p-todo">P4</span> Pedidos: robustez + teste de integração &nbsp;<span class="q">(EP04 · CEO-245, CEO-247 + <span class="pill p-new">CEO-241</span>, <span class="pill p-new">CEO-242</span>, <span class="pill p-new">CEO-244</span>, <span class="pill p-new">CEO-267</span>)</span></h3>
 <ul>
   <li><strong>Objetivo:</strong> fechar pontas e <strong>provar</strong> o caminho feliz ponta-a-ponta.</li>
   <li><strong>Construir:</strong> o que mais falta — <strong>teste de integração HTTP</strong>: criar pedido → expedir item → <code>GET /setores/:ceo/estoque</code> mostra o saldo subindo. Abas/contadores por status e visibilidade por perfil. Casos de borda (expedir item já processado, expedir linha livre deve barrar, item indisponível vira <code>aguardando_reposicao</code>).</li>
+  <li><strong>Ampliação:</strong> fechar <code>CEO-241</code> linha livre + conversão em produto, <code>CEO-242</code> pedir item indisponível (demanda represada), <code>CEO-244</code> desdobrar em lotes (já no backend — provar via teste/UI) e <code>CEO-267</code> registrar quem retira o material na expedição.</li>
   <li><strong>Onde apoiar:</strong> <code>PedidoService.test.ts</code> e <code>PgPedidoRepo.test.ts</code> já existem — estender.</li>
   <li><strong>Dificuldade:</strong> média-alta (exige entender o fluxo todo). <strong>Para o dev mais forte de backend</strong> (ex.: Kaique).</li>
 </ul>
@@ -192,13 +203,39 @@
 <h3><span class="pill p-todo">P5</span> Catálogo + seed + e-mail &nbsp;<span class="q">(EP02 / EP04-07 · CEO-246)</span></h3>
 <ul>
   <li><strong>Objetivo:</strong> polir o catálogo, garantir uma demo coesa e a ponte de e-mail.</li>
-  <li><strong>Construir:</strong> validações faltantes no CRUD de produto (categoria/unidade inválida, bloquear remoção com lote ativo = RN13) com teste; caprichar o <code>seed</code> de demonstração (um pedido pronto p/ expedir na frente do cliente, lotes vencendo, item “Não Tem”); e-mail ao criar pedido (<span class="pill p-cut">cortável</span> — pode ser um stub que loga).</li>
-  <li><strong>Onde apoiar:</strong> <code>ProdutoService</code>, <code>src/db/seed.ts</code>.</li>
-  <li><strong>Dificuldade:</strong> média; o e-mail é o primeiro a cair. <strong>Encaixa em quem domina services/catálogo</strong> (ex.: Alex, se ficar no backend).</li>
+  <li><strong>Construir:</strong> validações faltantes no CRUD de produto (categoria/unidade inválida, bloquear remoção com lote ativo = RN13) com teste; caprichar o <code>seed</code> de demonstração (um pedido pronto p/ expedir na frente do cliente, lotes vencendo, item “Não Tem”); e-mail ao criar pedido. <em>Com o tempo extra, o e-mail entrega de verdade (nodemailer), não fica em stub.</em></li>
+  <li><strong>Onde apoiar:</strong> <code>ProdutoService</code>, <code>src/db/seed.ts</code>, novo <code>EmailService</code>.</li>
+  <li><strong>Dificuldade:</strong> média. <strong>Encaixa em quem domina services/catálogo</strong> (ex.: Alex, se ficar no backend).</li>
+</ul>
+
+<h3 style="color:var(--info)">Ampliação — usa o tempo extra (alvo: 20–24/06, só depois do núcleo verde)</h3>
+
+<h3><span class="pill p-new">P6</span> Frontend integrado + identidade UFPE &nbsp;<span class="q">(EP06 · CEO-254, CEO-255)</span></h3>
+<ul>
+  <li><strong>Objetivo:</strong> sair do mock e ter as telas reais funcionando contra a API, com a cara da UFPE.</li>
+  <li><strong>Construir:</strong> login + troca de senha no 1º acesso, Estoque HO/CEO, Novo Pedido multi-item + linha livre, processamento item-a-item do almoxarife, Dashboard por perfil, Lotes/segregação. Identidade UFPE (<code>#990000</code>, desktop-first); responsivo tablet (<code>CEO-255</code>, Could) como acabamento.</li>
+  <li><strong>Onde apoiar:</strong> esqueleto React/Vite/TS já existe (Login, Dashboard, EstoqueCEO/HO, Solicitações) + clientes de API (<code>auth</code>, <code>estoque</code>, <code>lotes</code>, <code>pedidos</code>, <code>setores</code>). Trocar o mock pela API real conforme os PRs entram.</li>
+  <li><strong>Dificuldade:</strong> média. Frente principal do PO; backend só dá suporte de contrato.</li>
+</ul>
+
+<h3><span class="pill p-new">P7</span> Catálogo profundo (HO) &nbsp;<span class="q">(EP02 · CEO-230, CEO-231, CEO-234, CEO-268, CEO-269)</span></h3>
+<ul>
+  <li><strong>Objetivo:</strong> as Should de catálogo que dão acabamento e que o piloto vai usar de fato.</li>
+  <li><strong>Construir:</strong> ver/expandir lotes por produto (<code>CEO-230</code> — rota já existe), filtrar catálogo (<code>CEO-231</code> — filtros já no backend), editar/remover produto e lote com confirmação (<code>CEO-234</code>), conferência de itens danificados (<code>CEO-268</code>) e nota fiscal digitalizada (<code>CEO-269</code>) na entrada de lote.</li>
+  <li><strong>Onde apoiar:</strong> <code>/produtos/:id/lotes</code> (GET) e os filtros de <code>estoqueDoSetor</code> já existem — completar UI e validações.</li>
+  <li><strong>Dificuldade:</strong> média-baixa, escopo fechado. Bom segundo pacote para quem terminar o núcleo cedo.</li>
+</ul>
+
+<h3><span class="pill p-new">P8</span> Gestão de usuários + extras &nbsp;<span class="q">(EP01 / EP05 · CEO-228, CEO-249)</span></h3>
+<ul>
+  <li><strong>Objetivo:</strong> fechar EP01 e os “nice-to-have” de dashboard.</li>
+  <li><strong>Construir:</strong> aba do gestor para listar/desativar/resetar senha (<code>CEO-228</code> — provisionar já existe no backend); gráfico de consumo mensal (<code>CEO-249</code>).</li>
+  <li><strong>Ressalva honesta sobre o gráfico:</strong> o piloto não tem 6 meses de histórico para plotar — entregar como <strong>esqueleto pronto para receber dados</strong>, não fingir um gráfico cheio. É o primeiro a sair se algo do núcleo atrasar.</li>
+  <li><strong>Dificuldade:</strong> média. Encaixa em quem fez auth/dashboard.</li>
 </ul>
 
 <div class="box info">
-  <strong>Sugestão de encaixe (hipótese, não imposição):</strong> as sugestões entre parênteses vêm do histórico de commits de cada um. Trate como ponto de partida; deixem o time escolher. Observação honesta: <strong>Vinícius</strong> tem pouquíssimos commits no histórico — dê a ele o pacote mais fechado (P1 ou P3) com um revisor de plantão.
+  <strong>Sugestão de encaixe (hipótese, não imposição):</strong> as sugestões entre parênteses vêm do histórico de commits de cada um. Trate como ponto de partida; deixem o time escolher. Observação honesta: <strong>Vinícius</strong> tem pouquíssimos commits no histórico — dê a ele o pacote mais fechado (P1, P3 ou P7) com um revisor de plantão. Com o prazo maior, cada dev pode pegar <strong>um pacote-núcleo + um de ampliação</strong>, em vez de espremer tudo em 3 dias.
 </div>
 
 <h2 id="run">6. Como rodar e testar local</h2>
@@ -215,24 +252,30 @@ bash start.sh
   Testes: <code>npm test</code> · Inspecionar o banco: <code>npm run db:studio</code>
 </div>
 <div class="box info">
-  <strong>Você, no frontend:</strong> dá para vibe-codar as telas <strong>sem o backend</strong>, contra o <code>05-contrato-api.md</code> + um mock. Troca pelo real quando os PRs entram. Assim você nunca fica bloqueado esperando o time.
+  <strong>Você, no frontend:</strong> dá para vibe-codar as telas <strong>sem o backend</strong>, contra o <code>05-contrato-api.md</code> + um mock. Troca pelo real quando os PRs entram. Com mais tempo, a meta é <strong>integrar de verdade</strong> (P6), não só mockar.
 </div>
 
 <h2 id="jira">7. Estado do Jira (o que já arrumei)</h2>
 <ul>
   <li><strong>Fechei</strong> a sprint vencida (terminou 10/06).</li>
-  <li><strong>Criei e ativei</strong> a sprint <span class="key">“Entrega Final (3 dias)”</span> com as 13 stories do fluxo, <strong>todas sem dono</strong> (o time escolhe na reunião).</li>
-  <li><strong>CEO-236/240/243</strong> ganharam comentário “código pronto, fecha no PR da fundação”.</li>
-  <li><strong>Deixei intactos</strong> o épico legado (CEO-256, 84 issues) e os 10 épicos vazios — são arquivo.</li>
+  <li><strong>Renomeei e reprogramei</strong> a sprint da entrega para o <strong>prazo 25/06</strong> (era “Entrega Final (3 dias)”), com o goal atualizado.</li>
+  <li><strong>Mantive as 13 stories-núcleo</strong> + a task do Wallyson (CEO-270) e <strong>puxei de volta as Should/Could</strong> que cabem agora (pacotes P6–P8 e ampliações de P2–P4).</li>
+  <li><strong>CEO-236/240/243</strong> seguem com comentário “código pronto, fecha no PR da fundação”; <strong>CEO-244</strong> idem (desdobrar em lotes já implementado).</li>
+  <li><strong>Stories sem dono</strong> — o time escolhe na reunião.</li>
+  <li><strong>Deixei intactos</strong> o épico legado (CEO-256/257, issues F0) e os épicos vazios — são arquivo.</li>
 </ul>
 <table>
   <tr><th>Pacote</th><th>Stories no Jira</th></tr>
-  <tr><td><span class="pill p-done">pronto, fecha no PR</span></td><td>CEO-236, CEO-240, CEO-243</td></tr>
+  <tr><td><span class="pill p-done">pronto, fecha no PR</span></td><td>CEO-236, CEO-240, CEO-243, CEO-244</td></tr>
   <tr><td>P1 consumo/ajuste CEO</td><td>CEO-238, CEO-239</td></tr>
-  <tr><td>P2 dashboards</td><td>CEO-248, CEO-251, CEO-253</td></tr>
-  <tr><td>P3 segregação</td><td>CEO-213, CEO-214</td></tr>
-  <tr><td>P4 pedidos robustez</td><td>CEO-245, CEO-247</td></tr>
+  <tr><td>P2 dashboards (+ ampliação)</td><td>CEO-248, CEO-251, CEO-253, <span class="pill p-new">CEO-250</span>, <span class="pill p-new">CEO-252</span></td></tr>
+  <tr><td>P3 segregação (+ alerta)</td><td>CEO-213, CEO-214, <span class="pill p-new">CEO-215</span></td></tr>
+  <tr><td>P4 pedidos robustez (+ ampliação)</td><td>CEO-245, CEO-247, <span class="pill p-new">CEO-241</span>, <span class="pill p-new">CEO-242</span>, <span class="pill p-new">CEO-267</span></td></tr>
   <tr><td>P5 catálogo/e-mail</td><td>CEO-246</td></tr>
+  <tr><td><span class="pill p-new">P6</span> frontend + identidade UFPE</td><td><span class="pill p-new">CEO-254</span>, <span class="pill p-new">CEO-255</span></td></tr>
+  <tr><td><span class="pill p-new">P7</span> catálogo profundo</td><td><span class="pill p-new">CEO-230</span>, <span class="pill p-new">CEO-231</span>, <span class="pill p-new">CEO-234</span>, <span class="pill p-new">CEO-268</span>, <span class="pill p-new">CEO-269</span></td></tr>
+  <tr><td><span class="pill p-new">P8</span> usuários + extras</td><td><span class="pill p-new">CEO-228</span>, <span class="pill p-new">CEO-249</span></td></tr>
+  <tr><td>infra (Wallyson)</td><td>CEO-270</td></tr>
 </table>
 
 <h2 id="crono">8. Cronograma e papéis</h2>
@@ -241,13 +284,14 @@ bash start.sh
   <tr><td><strong>Seg 15/06</strong> (hoje)</td><td>Todos</td><td>Reunião: alinhar a decisão da base + alocar os pacotes</td></tr>
   <tr><td><strong>Ter 16/06</strong> manhã</td><td>Você</td><td>PR da base → <code>main</code> (revisado pelo time)</td></tr>
   <tr><td>Ter 16/06 ~2h</td><td><strong>Todos</strong></td><td>Subir local + percorrer o fluxo juntos (kickoff)</td></tr>
-  <tr><td>Ter 16/06 → Qua 17/06</td><td>5 devs</td><td>Pacotes 1–5 (PRs pequenos)</td></tr>
-  <tr><td>Ter 16/06 tarde → Qui</td><td>Você</td><td>Frontend contra o contrato + mock</td></tr>
-  <tr><td>Ter 16/06 tarde</td><td>Todos</td><td>1ª integração frontend ↔ API real</td></tr>
-  <tr><td>Qua 17/06</td><td>Todos</td><td>Fechar pontas, teste de integração verde, ensaio</td></tr>
-  <tr><td><strong>Qui 18/06 até 23:59</strong></td><td>Todos</td><td>Últimos ajustes e <strong>ENTREGA do projeto</strong></td></tr>
+  <tr><td>Ter 16/06 → Sex 19/06</td><td>5 devs</td><td><strong>Núcleo</strong> P1–P5 (PRs pequenos)</td></tr>
+  <tr><td>Qui 18/06 → Qua 24/06</td><td>Você</td><td>Frontend integrado contra a API real (P6)</td></tr>
+  <tr><td><strong>Sex 19/06</strong></td><td>Todos</td><td><strong>Checkpoint do núcleo:</strong> fluxo ponta-a-ponta verde (rede de segurança da entrega)</td></tr>
+  <tr><td>Sáb 20/06 → Ter 23/06</td><td>Todos</td><td><strong>Ampliação</strong> P6–P8 + Should/Could; reforço de testes</td></tr>
+  <tr><td>Qua 24/06</td><td>Todos</td><td>Congelar escopo, polir, teste de integração verde, ensaio da demo</td></tr>
+  <tr><td><strong>Qui 25/06 até 23:59</strong></td><td>Todos</td><td>Últimos ajustes e <strong>ENTREGA do projeto</strong></td></tr>
 </table>
-<p style="font-size:12px;color:#5a5a5a;">Hoje é <strong>segunda (15/06)</strong> — dia de reunião/planejamento. Os 3 dias de trabalho são <strong>ter 16, qua 17 e qui 18</strong>. <strong>Prazo final: quinta 18/06 às 23:59.</strong></p>
+<p style="font-size:12px;color:#5a5a5a;">Hoje é <strong>segunda (15/06)</strong> — dia de reunião/planejamento. <strong>Prazo final: quinta 25/06 às 23:59.</strong> A folga não vira relaxamento: ela vira <strong>uma fase de ampliação com checkpoint do núcleo no meio (19/06)</strong>, para nunca chegar no dia 25 sem o fluxo redondo.</p>
 
 <h2 id="riscos">9. Riscos e plano de corte</h2>
 <table>
@@ -255,27 +299,29 @@ bash start.sh
   <tr><td>Conflito de contrato frontend ↔ backend</td><td><code>05-contrato-api.md</code> travado na terça (início); mudou, avisa no grupo</td></tr>
   <tr><td>Curva do Drizzle p/ quem só viu SQL</td><td>Kickoff de 2h + camada <code>domain/*</code> pura e fácil de ler</td></tr>
   <tr><td>Quebrar a <code>main</code></td><td>Regra de PR + <code>npm test</code> antes de mergear</td></tr>
-  <tr><td>Dev de nível incerto travar</td><td>Pacote mais fechado (P1/P3) + revisor de plantão</td></tr>
-  <tr><td>Não dar tempo</td><td>Ordem de corte abaixo</td></tr>
+  <tr><td>Dev de nível incerto travar</td><td>Pacote mais fechado (P1/P3/P7) + revisor de plantão</td></tr>
+  <tr><td><strong>Folga virar dispersão</strong> (novo)</td><td>Checkpoint obrigatório do núcleo em 19/06; ninguém entra em ampliação antes</td></tr>
+  <tr><td><strong>Escopo inflar além do que entrega</strong> (novo)</td><td>Ampliação é puxada do backlog existente (Should/Could), não inventada; ordem de corte clara</td></tr>
 </table>
-<p><strong>Ordem de corte se apertar:</strong> e-mail (P5) → UI de lotes segregados (P3) → gráfico de consumo mensal (fora de escopo, sem histórico) → ajuste de inventário (P1, é <em>Could</em>). <strong>O núcleo que NÃO pode cair:</strong> criar pedido → expedir → estoque CEO sobe → aparece no dashboard.</p>
+<p><strong>Ordem de corte se apertar (da ampliação para o núcleo):</strong> gráfico de consumo mensal (P8, sem histórico) → responsivo tablet (P6, Could) → log de movimentações (P2) → e-mail (P5) → UI de lotes segregados (P3). <strong>O núcleo que NÃO pode cair:</strong> criar pedido → expedir → estoque CEO sobe → aparece no dashboard.</p>
 
 <h2 id="reuniao">10. Roteiro da reunião + respostas a objeções</h2>
 <h4>Sequência sugerida (≈30 min)</h4>
 <ol>
-  <li>Meta única dos 3 dias (1 frase). <span class="q">“Vamos entregar UM fluxo redondo, não tudo pela metade.”</span></li>
+  <li>Meta única e o novo prazo (1 frase). <span class="q">“O prazo foi para 25/06: entregamos UM fluxo redondo até 19/06 e usamos o resto para ampliar com qualidade — não para relaxar.”</span></li>
   <li>O achado: backend feito 2 vezes; uma roda, a outra não. Mostrar a tabela da seção 2.</li>
   <li>A decisão + a regra de PR (ADR-0006 impresso).</li>
   <li>Todos sobem o projeto local juntos (1 comando) e percorrem o fluxo.</li>
-  <li>Apresentar os 5 pacotes; cada um escolhe o seu.</li>
-  <li>Combinar: PRs pequenos, <code>npm test</code> antes do review, contrato é lei.</li>
+  <li>Apresentar os pacotes-núcleo (P1–P5) e os de ampliação (P6–P8); cada um escolhe o seu, núcleo primeiro.</li>
+  <li>Combinar: PRs pequenos, <code>npm test</code> antes do review, contrato é lei, checkpoint do núcleo em 19/06.</li>
 </ol>
 <h4>Se vier objeção…</h4>
 <ul>
   <li><span class="q">“Não pode commitar na main.”</span> → Concordo. Por isso é um <strong>PR revisado</strong>, e a partir daí a regra “só PR” vale pra todos. A main de hoje é a versão antiga abandonada; estamos consertando, não quebrando.</li>
-  <li><span class="q">“Meu branch vai pro lixo?”</span> → Nada é apagado; fica no histórico. Estamos escolhendo a base que <strong>roda o fluxo</strong> para caber em 3 dias. O schema SQL da Fundação A, inclusive, é bom e aproveitamos partes.</li>
+  <li><span class="q">“Meu branch vai pro lixo?”</span> → Nada é apagado; fica no histórico. Estamos escolhendo a base que <strong>roda o fluxo</strong>. O schema SQL da Fundação A, inclusive, é bom e aproveitamos partes.</li>
   <li><span class="q">“Não conheço Drizzle.”</span> → Por isso o kickoff de 2h juntos. A regra de negócio está em funções puras (<code>domain/*</code>), fáceis de ler; você quase não toca no ORM.</li>
   <li><span class="q">“E o estoque do CEO, alguém fez?”</span> → A parte difícil (alimentar o CEO automaticamente na expedição) <strong>já está pronta e testada</strong>. Falta só consumo/ajuste (P1).</li>
+  <li><span class="q">“Agora que temos mais tempo, dá pra entregar tudo?”</span> → Não “tudo”, mas <strong>muito mais do que em 3 dias</strong>: o núcleo + as Should/Could que puxamos (P6–P8). O critério é o backlog priorizado, não ambição — e o núcleo continua sendo o que prova o produto.</li>
 </ul>
 
 <div class="footer">
