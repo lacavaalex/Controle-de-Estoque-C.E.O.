@@ -289,9 +289,10 @@
       <li><strong>Camadas</strong>: presentation &rarr; <em>domain</em> &rarr; data (ADR-0007).</li>
       <li><strong>Domínio puro</strong>, sem I/O: regras testáveis isoladamente.</li>
     </ul>
-    <pre><code class="language-text">HTTP → Controller → Service → IRepo (porta) → PgRepo (adapter) → Postgres
-                       │
-                       ▼  domain/  (puro: status derivado, FEFO)</code></pre>
+    <pre><code class="language-text">HTTP → Presentation → Business / Domain → Data Access → Postgres
+       (controller)    (service + domain)   (IRepo porta /
+                              │               PgRepo adapter)
+                              ▼  domínio puro: status derivado, FEFO</code></pre>
   </div>
   <div class="slide-footer"><img src="../assets/logo-cin.png" alt="CIn"><span>Controle de Estoque · HO · UFPE</span></div>
   <aside class="notes">Kaique apresenta (liderou camadas/DI no git). Explicar a inversão de dependência: o service depende da interface, não do Postgres. Honestidade sobre o trade-off: aplicação pragmática, não dogmática. Transação multi-tabela (expedição) acessa db.transaction direto porque abstrair daria complexidade sem ganho no escopo. Se perguntarem "é hexagonal puro?": não, é pragmático, e sabemos onde e por quê abrimos exceção.</aside>
@@ -338,7 +339,6 @@
 
 <!-- ════════════════ 9 · DEMO ════════════════ -->
 <section data-background-color="#DB1E2F" class="dark">
-  
   <div class="full center">
     <span class="kicker" style="color:#fff; justify-content:center;">Demonstração ao vivo</span>
     <h1 style="font-size:2.6em;">Vamos ao sistema</h1>
@@ -424,7 +424,6 @@
 <!-- ════════════════ 13 · AGENTE = UX ════════════════ -->
 <section data-background-color="#231F20" class="dark">
   <span class="item-tag" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2);">Visão de futuro</span>
-  
   <div class="full">
     <span class="kicker" style="color:#ff8a93;">O diferencial</span>
     <h2 style="font-size:1.7em;">O agente de e-mail é <em style="color:#ffd2d2;">UX</em>, não tecnologia</h2>
