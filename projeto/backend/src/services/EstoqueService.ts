@@ -14,6 +14,7 @@ import {
   compararSeveridade,
   type StatusProduto,
 } from "../domain/estoque.js";
+import { ErroNaoEncontrado } from "../erros.js";
 
 export interface ProdutoComEstoque {
   produtoId: number;
@@ -52,7 +53,7 @@ export class EstoqueService {
     hoje: Date = new Date(),
   ): Promise<ProdutoComEstoque[]> {
     const setor = await this.setorRepo.buscarPorId(setorId);
-    if (setor === null) throw new Error(`Setor ${setorId} não encontrado`);
+    if (setor === null) throw new ErroNaoEncontrado(`Setor ${setorId} não encontrado`);
 
     const incluirExcessivo = setor.tipo === "almoxarifado";
 

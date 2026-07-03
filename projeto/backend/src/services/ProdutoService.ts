@@ -5,6 +5,7 @@ import type { IProdutoRepository } from "../interfaces/repository-interfaces/IPr
 import type { ILoteRepository } from "../interfaces/repository-interfaces/ILoteRepo.js";
 import type { Produto, Categoria, Unidade } from "../entities/index.js";
 import { loteEhAtivo } from "../domain/estoque.js";
+import { ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 const CATEGORIAS: readonly Categoria[] = [
   "EPI",
@@ -49,28 +50,28 @@ export class ProdutoService {
 
   private validar(dados: Partial<DadosNovoProduto>): void {
     if (dados.nome !== undefined && dados.nome.trim() === "") {
-      throw new Error("Nome do produto é obrigatório");
+      throw new ErroValidacao("Nome do produto é obrigatório");
     }
     if (dados.categoria !== undefined && !CATEGORIAS.includes(dados.categoria)) {
-      throw new Error("Categoria inválida");
+      throw new ErroValidacao("Categoria inválida");
     }
     if (dados.unidade !== undefined && !UNIDADES.includes(dados.unidade)) {
-      throw new Error("Unidade inválida");
+      throw new ErroValidacao("Unidade inválida");
     }
     if (dados.estoqueMinimo !== undefined && dados.estoqueMinimo < 0) {
-      throw new Error("Estoque mínimo não pode ser negativo");
+      throw new ErroValidacao("Estoque mínimo não pode ser negativo");
     }
     if (dados.estoqueMaximo !== undefined && dados.estoqueMaximo < 0) {
-      throw new Error("Estoque máximo não pode ser negativo");
+      throw new ErroValidacao("Estoque máximo não pode ser negativo");
     }
   }
 
   async cadastrar(dados: DadosNovoProduto): Promise<Produto> {
-    if (!dados.nome || dados.nome.trim() === "") throw new Error("Nome do produto é obrigatório");
+    if (!dados.nome || dados.nome.trim() === "") throw new ErroValidacao("Nome do produto é obrigatório");
     this.validar(dados);
 
     const jaExiste = await this.produtoRepo.buscarPorNome(dados.nome);
-    if (jaExiste !== null) throw new Error("Já existe um produto com este nome no catálogo");
+    if (jaExiste !== null) throw new ErroValidacao("Já existe um produto com este nome no catálogo");
 
     return this.produtoRepo.criar({
       nome: dados.nome,
@@ -85,7 +86,7 @@ export class ProdutoService {
 
   async editar(id: number, props: Partial<DadosNovoProduto>): Promise<Produto> {
     const atual = await this.produtoRepo.buscarPorId(id);
-    if (atual === null) throw new Error(`Produto ${id} não encontrado`);
+    if (atual === null) throw new ErroNaoEncontrado(`Produto ${id} não encontrado`);
     this.validar(props);
     await this.produtoRepo.atualizar(id, props);
     const atualizado = await this.produtoRepo.buscarPorId(id);
@@ -99,11 +100,11 @@ export class ProdutoService {
    */
   async remover(id: number): Promise<void> {
     const atual = await this.produtoRepo.buscarPorId(id);
-    if (atual === null) throw new Error(`Produto ${id} não encontrado`);
+    if (atual === null) throw new ErroNaoEncontrado(`Produto ${id} não encontrado`);
 
     const lotes = await this.loteRepo.listarPorProdutoTodosSetores(id);
     if (lotes.some(loteEhAtivo)) {
-      throw new Error(
+      throw new ErroValidacao(
         "Não é possível remover: o produto tem lotes ativos. Segregue ou esgote os lotes primeiro (RN13).",
       );
     }

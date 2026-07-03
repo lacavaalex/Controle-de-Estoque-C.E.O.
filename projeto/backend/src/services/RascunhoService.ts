@@ -10,6 +10,7 @@ import type { IUsuarioRepository } from "../interfaces/repository-interfaces/IUs
 import type { PedidoRascunho, Unidade } from "../entities/index.js";
 import { db as defaultDb, type DB } from "../db/client.js";
 import { validarItensNovoPedido, type ItemEntrada } from "../domain/pedido.js";
+import { ErroConflito, ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 // Identidade técnica do agente: pedido.solicitanteId aponta para este usuário-robô
 // quando um rascunho vira pedido (o humano real fica em remetenteEmail/Nome).
@@ -59,10 +60,10 @@ export class RascunhoService {
    */
   async registrar(dados: DadosNovoRascunho): Promise<ResultadoUpsertRascunho> {
     if (typeof dados.messageId !== "string" || dados.messageId.trim() === "") {
-      throw new Error("messageId é obrigatório (idempotência por inbox pattern)");
+      throw new ErroValidacao("messageId é obrigatório (idempotência por inbox pattern)");
     }
     if (typeof dados.emailCru !== "string" || dados.emailCru.trim() === "") {
-      throw new Error("emailCru é obrigatório (auditoria e retreino)");
+      throw new ErroValidacao("emailCru é obrigatório (auditoria e retreino)");
     }
     if (
       dados.confiancaGeral !== undefined &&
@@ -73,7 +74,7 @@ export class RascunhoService {
         dados.confiancaGeral < 0 ||
         dados.confiancaGeral > 1)
     ) {
-      throw new Error("confiancaGeral deve estar entre 0 e 1");
+      throw new ErroValidacao("confiancaGeral deve estar entre 0 e 1");
     }
 
     return this.rascunhoRepo.upsert({
@@ -115,21 +116,21 @@ export class RascunhoService {
   ): Promise<PedidoComItens> {
     // Validações de cabeçalho fora da transação (falham cedo, sem segurar lock).
     if (!dados.justificativa || dados.justificativa.trim().length < 10) {
-      throw new Error("Justificativa deve ter ao menos 10 caracteres (RN09)");
+      throw new ErroValidacao("Justificativa deve ter ao menos 10 caracteres (RN09)");
     }
     if (!Number.isInteger(dados.setorOrigemId) || !Number.isInteger(dados.setorDestinoId)) {
-      throw new Error("setorOrigemId e setorDestinoId devem ser inteiros válidos");
+      throw new ErroValidacao("setorOrigemId e setorDestinoId devem ser inteiros válidos");
     }
     if (dados.setorOrigemId === dados.setorDestinoId) {
-      throw new Error("Setor de origem e destino não podem ser o mesmo");
+      throw new ErroValidacao("Setor de origem e destino não podem ser o mesmo");
     }
     // RN09/INV07 — itens revisados (mesma validação da criação direta).
     const itens = validarItensNovoPedido(dados.itens as ItemEntrada[]);
 
     // Resolve o usuário-robô (identidade técnica do solicitante). A ausência é
     // má configuração do servidor (seed não rodou), não erro do cliente — por
-    // isso a mensagem evita "não encontrado" (que o controller mapeia para 404,
-    // sugerindo que o RASCUNHO não existe). Aqui cai no 400 genérico.
+    // isso fica como Error comum: o middleware responde 500 genérico e a
+    // mensagem (que cita o seed) aparece só no log do servidor.
     const robo = await this.usuarioRepo.buscarPorEmail(EMAIL_USUARIO_ROBO);
     if (!robo) {
       throw new Error(
@@ -141,9 +142,9 @@ export class RascunhoService {
       // Trava o rascunho (FOR UPDATE) e garante que ainda está pendente — barra
       // aprovação dupla concorrente e re-promoção do que já foi decidido.
       const rascunho = await this.rascunhoRepo.buscarPorId(rascunhoId, tx);
-      if (!rascunho) throw new Error(`Rascunho ${rascunhoId} não encontrado`);
+      if (!rascunho) throw new ErroNaoEncontrado(`Rascunho ${rascunhoId} não encontrado`);
       if (rascunho.statusTriagem !== "pendente") {
-        throw new Error(
+        throw new ErroConflito(
           `Rascunho ${rascunhoId} já foi ${rascunho.statusTriagem} (não pode promover de novo)`,
         );
       }
@@ -178,12 +179,12 @@ export class RascunhoService {
    */
   async descartar(rascunhoId: number): Promise<void> {
     const rascunho = await this.rascunhoRepo.buscarPorId(rascunhoId);
-    if (!rascunho) throw new Error(`Rascunho ${rascunhoId} não encontrado`);
+    if (!rascunho) throw new ErroNaoEncontrado(`Rascunho ${rascunhoId} não encontrado`);
     const transicionou = await this.rascunhoRepo.marcarDescartado(rascunhoId);
     if (!transicionou) {
       // Outra ação decidiu o rascunho entre a leitura e o update (ou ele já
       // estava decidido). Não sobrescreve — informa o conflito.
-      throw new Error(
+      throw new ErroConflito(
         `Rascunho ${rascunhoId} já foi decidido (não pode descartar)`,
       );
     }

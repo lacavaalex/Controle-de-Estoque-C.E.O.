@@ -274,12 +274,13 @@ describe("Expedição — reprocessamento de demanda represada (RN16/RN19)", () 
     expect(exp2.body.movimentacoes).toHaveLength(2);
     expect(exp2.body.statusPedido).toBe("atendido_integral");
 
-    // 6. Item com saída física NÃO é reprocessável — 400, não duplica baixa.
+    // 6. Item com saída física NÃO é reprocessável — 409 (ErroConflito: estado
+    //    já decidido, não input ruim), não duplica baixa.
     const exp3 = await request(app)
       .post(`/pedidos/${pedidoId}/itens/${itemId}/expedir`)
       .set(bearer(tokenAlmoxarife))
       .send({ retiradoPor: "Teste E2E" });
-    expect(exp3.status).toBe(400);
+    expect(exp3.status).toBe(409);
     expect(exp3.body.mensagem).toMatch(/já foi processado/);
   });
 
@@ -292,5 +293,40 @@ describe("Expedição — reprocessamento de demanda represada (RN16/RN19)", () 
     // retornados devem ter o status pedido no filtro.
     expect(res.body.pedidos.length).toBeGreaterThanOrEqual(1);
     for (const p of res.body.pedidos) expect(p.status).toBe("atendido_integral");
+  });
+});
+
+describe("Tratamento central de erros (erros.ts + middleware do app.ts)", () => {
+  it("recurso inexistente é 404 tipado (antes: 400 por string-match da mensagem)", async () => {
+    const res = await request(app)
+      .post("/lotes/999999/consumo")
+      .set(bearer(tokenAlmoxarife))
+      .send({ quantidade: 1, observacao: "teste erro tipado" });
+    expect(res.status).toBe(404);
+    expect(res.body.mensagem).toMatch(/não encontrado/);
+  });
+
+  it("setor inexistente no estoque é 404 (era 400)", async () => {
+    const res = await request(app).get("/setores/999999/estoque").set(bearer(tokenGestorHo));
+    expect(res.status).toBe(404);
+    expect(res.body.mensagem).toMatch(/não encontrado/);
+  });
+
+  it("violação de regra de negócio segue 400 (ErroValidacao)", async () => {
+    const res = await request(app)
+      .post("/lotes/999999/consumo")
+      .set(bearer(tokenAlmoxarife))
+      .send({ quantidade: 0, observacao: "quantidade inválida" });
+    expect(res.status).toBe(400);
+    expect(res.body.mensagem).toMatch(/inteiro maior que zero/);
+  });
+
+  it("corpo JSON malformado é 400 do cliente, não 500", async () => {
+    const res = await request(app)
+      .post("/login")
+      .set("Content-Type", "application/json")
+      .send('{"email": "quebrado"');
+    expect(res.status).toBe(400);
+    expect(res.body.mensagem).toMatch(/JSON/);
   });
 });

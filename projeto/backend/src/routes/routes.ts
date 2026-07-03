@@ -72,13 +72,8 @@ router.patch("/eu/senha", auth, authController.mudarSenha.bind(authController));
 // — o front precisa para escolher origem/destino ao criar pedido (EP04). Não
 // expõe dado sensível (só nome/tipo/email do setor); sem filtro por escopo.
 router.get("/setores", auth, async (_req, res) => {
-  try {
-    const setores = await setorRepo.listar();
-    return res.status(200).json({ setores });
-  } catch (error) {
-    if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-    return res.status(500).json({ error: "Erro interno do servidor" });
-  }
+  const setores = await setorRepo.listar();
+  return res.status(200).json({ setores });
 });
 router.get(
   "/setores/:setorId/segregados",
@@ -95,14 +90,9 @@ router.get(
   auth,
   exigir((id, req) => podeVerSetor(id, Number(req.params.setorId))),
   async (req, res) => {
-    try {
-      const setorId = Number(req.params.setorId);
-      const estoque = await estoqueService.estoqueDoSetor(setorId, filtrosDaQuery(req.query));
-      return res.status(200).json({ estoque });
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const setorId = Number(req.params.setorId);
+    const estoque = await estoqueService.estoqueDoSetor(setorId, filtrosDaQuery(req.query));
+    return res.status(200).json({ estoque });
   },
 );
 
@@ -113,14 +103,9 @@ router.get(
   auth,
   exigir((id, req) => podeVerSetor(id, Number(req.params.setorId))),
   async (req, res) => {
-    try {
-      const setorId = Number(req.params.setorId);
-      const alertas = await estoqueService.alertas(setorId);
-      return res.status(200).json({ alertas });
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const setorId = Number(req.params.setorId);
+    const alertas = await estoqueService.alertas(setorId);
+    return res.status(200).json({ alertas });
   },
 );
 
@@ -130,17 +115,12 @@ router.get(
   auth,
   exigir((id, req) => podeVerSetor(id, Number(req.params.setorId))),
   async (req, res) => {
-    try {
-      const setorId = Number(req.params.setorId);
-      const catalogo = await estoqueService.catalogoParaSolicitante(
-        setorId,
-        filtrosDaQuery(req.query),
-      );
-      return res.status(200).json({ catalogo });
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const setorId = Number(req.params.setorId);
+    const catalogo = await estoqueService.catalogoParaSolicitante(
+      setorId,
+      filtrosDaQuery(req.query),
+    );
+    return res.status(200).json({ catalogo });
   },
 );
 

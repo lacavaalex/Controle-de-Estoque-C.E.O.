@@ -10,18 +10,14 @@ function parseDataQuery(raw: unknown): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
+// Erros dos services são tipados (erros.ts) e tratados no middleware do app.ts.
 export class DashboardController {
   constructor(private dashboardService: DashboardService) {}
 
   async kpis(req: Request, res: Response): Promise<Response> {
     const setorId = Number(req.query.setorId ?? req.identidade!.setorId);
-    try {
-      const data = await this.dashboardService.kpis(setorId);
-      return res.status(200).json(data);
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const data = await this.dashboardService.kpis(setorId);
+    return res.status(200).json(data);
   }
 
   async consumoMensalSetor(req: Request, res: Response): Promise<Response> {
@@ -29,13 +25,8 @@ export class DashboardController {
     const setorId = Number(req.query.setorId ?? req.identidade!.setorId);
     const mesesRaw = Number(req.query.meses);
     const meses = Math.min(Math.max(Number.isFinite(mesesRaw) ? mesesRaw : 6, 1), 24); // 1..24, default 6
-    try {
-      const data = await this.dashboardService.consumoMensalSetorFornecedor(setorId, meses);
-      return res.status(200).json(data);
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const data = await this.dashboardService.consumoMensalSetorFornecedor(setorId, meses);
+    return res.status(200).json(data);
   }
 
   async ultimasMovimentacoes(req: Request, res: Response): Promise<Response> {
@@ -48,12 +39,7 @@ export class DashboardController {
       dataInicio: parseDataQuery(req.query.dataInicio),
       dataFim: parseDataQuery(req.query.dataFim),
     };
-    try {
-      const data = await this.dashboardService.ultimasMovimentacoes(setorId, limite, tipo, periodo);
-      return res.status(200).json(data);
-    } catch (error) {
-      if (error instanceof Error) return res.status(400).json({ mensagem: error.message });
-      return res.status(500).json({ error: "Erro interno do servidor" });
-    }
+    const data = await this.dashboardService.ultimasMovimentacoes(setorId, limite, tipo, periodo);
+    return res.status(200).json(data);
   }
 }
