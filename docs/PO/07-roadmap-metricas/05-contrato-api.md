@@ -73,6 +73,8 @@ Log de movimentações do setor, mais recentes primeiro.
 ### `GET /dashboard/consumo-mensal?setorId=&meses=` — CEO-249/253
 Consumo mensal por setor de destino, somando as **saídas** do setor fornecedor
 (`setorId`, ex.: HO). `meses` (opcional): 1..24, default 6.
+As séries são **dinâmicas**: todos os setores cadastrados exceto o próprio
+fornecedor — uma célula nova cadastrada aparece no gráfico automaticamente.
 
 **Resposta 200:**
 ```json
@@ -168,7 +170,9 @@ Origem e solicitante derivam da identidade (não confiar no corpo).
 **Resposta 201:** `{ "pedido": {...} }`.
 
 ### `GET /pedidos` — listagem geral (CEO-247)
-Escopada pelo perfil: HO vê todos; demais só o próprio setor. **Resposta 200:** `{ "pedidos": [...] }`.
+Escopada pelo perfil: HO vê todos; demais só o próprio setor.
+Aceita `?status=<statusPedido>` para filtrar (usado pelas abas da página Pedidos).
+**Resposta 200:** `{ "pedidos": [...] }`.
 
 ### `GET /pedidos/pendentes` — fila do almoxarife (CEO-251, RN11)
 Pedidos com trabalho por fazer, FIFO. **Resposta 200:** `{ "pedidos": [...] }`.
@@ -184,6 +188,12 @@ Expede um item por FEFO (baixa lote do HO + entrada-CEO automática).
 **Request:** `{ "retiradoPor": "<nome de quem retira>" }` (obrigatório — CEO-267).
 **Resposta 200:** `{ "item": {...}, "movimentacoes": ["MOV-004", "MOV-005"], "statusPedido": "..." }`.
 Sem `retiradoPor` → `400`.
+
+Aceita itens `pendente` **e** `aguardando_reposicao` — reexpedir um item
+represado é o REPROCESSAMENTO da demanda represada (RN16): após a entrada de
+lote, o mesmo endpoint tenta de novo por FEFO. Itens com saída física
+(`atendido_integral`/`atendido_parcial`) ou recusados (`nao_atendido`) são
+definitivos → `400` ("já foi processado").
 
 ---
 

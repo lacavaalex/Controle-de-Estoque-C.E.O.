@@ -3,6 +3,7 @@
 import type { StatusItem, StatusPedido, Unidade } from "../entities/index.js";
 import type { Lote, MotivoDivergencia } from "../entities/index.js";
 import { ordenarFEFO } from "./estoque.js";
+import { ErroValidacao } from "../erros.js";
 
 // Validação dos itens de um pedido novo (RN09 + INV07) — pura, sem I/O.
 // Fonte única usada tanto pela criação direta (PedidoService.criar) quanto pela
@@ -34,7 +35,7 @@ export interface ItemValidado {
 export function validarItensNovoPedido(itens: ItemEntrada[]): ItemValidado[] {
   // Valida o formato antes do .map para responder 400, não 500.
   if (!Array.isArray(itens) || itens.length === 0) {
-    throw new Error("Pedido deve ter ao menos um item (RN09)");
+    throw new ErroValidacao("Pedido deve ter ao menos um item (RN09)");
   }
   return itens.map((i, idx) => {
     const temProduto = i.produtoId !== undefined && i.produtoId !== null;
@@ -44,13 +45,13 @@ export function validarItensNovoPedido(itens: ItemEntrada[]): ItemValidado[] {
       i.descricaoLivre.trim() !== "";
     // INV07 — XOR entre produtoId e descricaoLivre (exatamente um).
     if (temProduto === temDescricao) {
-      throw new Error(
+      throw new ErroValidacao(
         `Item ${idx + 1}: informe produtoId OU descricaoLivre (exatamente um) — INV07`,
       );
     }
     // Number.isInteger barra NaN, strings e floats.
     if (!Number.isInteger(i.qtdSolicitada) || i.qtdSolicitada < 1) {
-      throw new Error(`Item ${idx + 1}: quantidade solicitada deve ser >= 1 (RN09)`);
+      throw new ErroValidacao(`Item ${idx + 1}: quantidade solicitada deve ser >= 1 (RN09)`);
     }
     return {
       ...(temProduto ? { produtoId: i.produtoId as number } : { descricaoLivre: i.descricaoLivre as string }),
@@ -76,7 +77,7 @@ export function validarItensNovoPedido(itens: ItemEntrada[]): ItemValidado[] {
  */
 export function statusDerivadoDoPedido(statusItens: StatusItem[]): StatusPedido {
   if (statusItens.length === 0) {
-    throw new Error("Pedido deve ter ao menos um item (RN09)");
+    throw new ErroValidacao("Pedido deve ter ao menos um item (RN09)");
   }
 
   const conta = (s: StatusItem) => statusItens.filter((x) => x === s).length;
@@ -161,7 +162,7 @@ export function planejarExpedicaoItem(
   hoje: Date = new Date(),
 ): PlanoExpedicao {
   if (qtdSolicitada < 1) {
-    throw new Error("Quantidade solicitada deve ser >= 1 (RN09)");
+    throw new ErroValidacao("Quantidade solicitada deve ser >= 1 (RN09)");
   }
 
   // RN20 — só lotes expedíveis (ativos, com saldo, não vencidos), em ordem FEFO.

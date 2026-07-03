@@ -8,6 +8,7 @@ import type { Usuario, Perfil } from "../entities/index.js";
 import { gerarHashSenha, verificarSenha } from "../auth/senha.js";
 import { assinarToken } from "../auth/jwt.js";
 import { podeProvisionarUsuario, type Identidade } from "../auth/rbac.js";
+import { ErroAcessoNegado, ErroNaoAutenticado, ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 export interface DadosLogin {
   email: string;
@@ -42,13 +43,13 @@ export class AuthService {
   async login({ email, senha }: DadosLogin): Promise<ResultadoLogin> {
     const usuario = await this.usuarioRepo.buscarPorEmail(email);
     // Mensagem genérica para não revelar se o e-mail existe.
-    const erroGenerico = new Error("E-mail ou senha incorretos");
+    const erroGenerico = new ErroNaoAutenticado("E-mail ou senha incorretos");
 
     if (usuario === null || usuario.senhaHash === null) throw erroGenerico;
     const ok = await verificarSenha(senha, usuario.senhaHash);
     if (!ok) throw erroGenerico;
     // Bloqueia usuário desativado (CEO-228)
-      if (!usuario.ativo) throw new Error("Conta desativada. Entre em contato com o gestor.");
+      if (!usuario.ativo) throw new ErroNaoAutenticado("Conta desativada. Entre em contato com o gestor.");
 
     const token = assinarToken({
       sub: usuario.id,
@@ -69,18 +70,18 @@ export class AuthService {
     dados: DadosProvisionamento,
   ): Promise<Omit<Usuario, "senhaHash">> {
     if (!podeProvisionarUsuario(autor, dados.perfil, dados.setorId)) {
-      throw new Error("Acesso negado: seu perfil/setor não pode provisionar este usuário");
+      throw new ErroAcessoNegado("Acesso negado: seu perfil/setor não pode provisionar este usuário");
     }
 
     if (!dados.email.endsWith("@ufpe.br")) {
-      throw new Error("E-mail deve ser institucional (@ufpe.br)");
+      throw new ErroValidacao("E-mail deve ser institucional (@ufpe.br)");
     }
 
     const jaExiste = await this.usuarioRepo.buscarPorEmail(dados.email);
-    if (jaExiste !== null) throw new Error("Já existe um usuário com este e-mail");
+    if (jaExiste !== null) throw new ErroValidacao("Já existe um usuário com este e-mail");
 
     const setor = await this.setorRepo.buscarPorId(dados.setorId);
-    if (setor === null) throw new Error("Setor informado não existe");
+    if (setor === null) throw new ErroValidacao("Setor informado não existe");
 
     const senhaHash = await gerarHashSenha(dados.senhaProvisoria);
 
@@ -103,13 +104,13 @@ export class AuthService {
    */
   async atualizarSenha(autor: Identidade, novaSenha: string): Promise<void> {
     if (!novaSenha || novaSenha.length < 8) {
-      throw new Error("A nova senha deve ter no mínimo 8 caracteres");
+      throw new ErroValidacao("A nova senha deve ter no mínimo 8 caracteres");
     }
 
     const idUsuario = autor.usuarioId;
 
     const usuario = await this.usuarioRepo.buscarPorId(Number(idUsuario));
-    if (!usuario) throw new Error("Usuário não encontrado");
+    if (!usuario) throw new ErroNaoEncontrado("Usuário não encontrado");
 
     const senhaHash = await gerarHashSenha(novaSenha);
 

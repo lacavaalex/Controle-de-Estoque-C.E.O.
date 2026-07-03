@@ -11,6 +11,7 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 import { lote as loteTable, movimentacao as movTable, produto as produtoTable, itemDoPedido } from "../db/schema.js";
 import type { Lote } from "../entities/index.js";
 import { estadoValidadeLote } from "../domain/estoque.js";
+import { ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 export interface DadosEntradaLote {
   numeroLote: string;
@@ -51,17 +52,22 @@ export class LoteService {
     dados: DadosEntradaLote,
     hoje: Date = new Date(),
   ): Promise<ResultadoEntrada> {
-    if (dados.quantidade < 1) throw new Error("Quantidade total do lote deve ser >= 1");
+    // Number.isInteger barra NaN, strings e floats (mesma regra de RN09 nos pedidos).
+    if (!Number.isInteger(dados.quantidade) || dados.quantidade < 1) {
+      throw new ErroValidacao("Quantidade total do lote deve ser um inteiro >= 1");
+    }
     if (!dados.numeroLote || dados.numeroLote.trim() === "") {
-      throw new Error("Número do lote é obrigatório");
+      throw new ErroValidacao("Número do lote é obrigatório");
     }
 
     // CEO-268: Lógica de abatimento de itens danificados
     const qtdDanificada = dados.qtdDanificada ?? 0;
     const obsDanificada = dados.obsDanificada ?? null;
 
-    if (qtdDanificada < 0) throw new Error("A quantidade danificada não pode ser negativa");
-    if (qtdDanificada > dados.quantidade) throw new Error("A quantidade danificada não pode ser maior que o total recebido");
+    if (!Number.isInteger(qtdDanificada) || qtdDanificada < 0) {
+      throw new ErroValidacao("A quantidade danificada deve ser um inteiro >= 0");
+    }
+    if (qtdDanificada > dados.quantidade) throw new ErroValidacao("A quantidade danificada não pode ser maior que o total recebido");
 
     const quantidadeAtiva = dados.quantidade - qtdDanificada;
 
@@ -71,7 +77,7 @@ export class LoteService {
         .from(produtoTable)
         .where(eq(produtoTable.id, produtoId))
         .limit(1);
-      if (!prod) throw new Error(`Produto ${produtoId} não encontrado`);
+      if (!prod) throw new ErroNaoEncontrado(`Produto ${produtoId} não encontrado`);
 
       const estadoValidade = estadoValidadeLote(
         { validade: dados.validade } as Lote,
@@ -147,21 +153,24 @@ export class LoteService {
     responsavelId: number,
     observacao: string,
   ): Promise<Lote> {
-    if (novaQuantidade < 0) {
-      throw new Error("A quantidade de um lote não pode ser negativa");
+    if (!Number.isInteger(novaQuantidade) || novaQuantidade < 0) {
+      throw new ErroValidacao("A quantidade de um lote deve ser um inteiro >= 0");
     }
     if (!observacao || observacao.trim() === "") {
-      throw new Error("Justificativa é obrigatória para ajustes de recontagem");
+      throw new ErroValidacao("Justificativa é obrigatória para ajustes de recontagem");
     }
 
     return this.db.transaction(async (tx) => {
+      // FOR UPDATE contra ajustes/consumos concorrentes (INV05) — sem o lock,
+      // duas transações leem o mesmo saldo e uma sobrescreve a outra.
       const [atual] = await tx
         .select()
         .from(loteTable)
         .where(eq(loteTable.id, loteId))
-        .limit(1);
+        .limit(1)
+        .for("update");
 
-      if (!atual) throw new Error(`Lote ${loteId} não encontrado`);
+      if (!atual) throw new ErroNaoEncontrado(`Lote ${loteId} não encontrado`);
 
       const delta = novaQuantidade - atual.quantidade;
       if (delta === 0) return atual;
@@ -203,21 +212,24 @@ export class LoteService {
     responsavelId: number,
     observacao?: string,
   ): Promise<Lote> {
-    if (quantidadeAAbater <= 0) {
-      throw new Error("A quantidade de consumo deve ser maior que zero");
+    if (!Number.isInteger(quantidadeAAbater) || quantidadeAAbater <= 0) {
+      throw new ErroValidacao("A quantidade de consumo deve ser um inteiro maior que zero");
     }
 
     return this.db.transaction(async (tx) => {
+      // FOR UPDATE: dois consumos concorrentes do mesmo lote devem ser
+      // serializados, senão um abate se perde (lost update) e o saldo fica errado.
       const [atual] = await tx
         .select()
         .from(loteTable)
         .where(eq(loteTable.id, loteId))
-        .limit(1);
+        .limit(1)
+        .for("update");
 
-      if (!atual) throw new Error(`Lote ${loteId} não encontrado`);
+      if (!atual) throw new ErroNaoEncontrado(`Lote ${loteId} não encontrado`);
 
       if (atual.quantidade < quantidadeAAbater) {
-        throw new Error(`Estoque insuficiente. Saldo atual: ${atual.quantidade}`);
+        throw new ErroValidacao(`Estoque insuficiente. Saldo atual: ${atual.quantidade}`);
       }
 
       const novaQuantidade = atual.quantidade - quantidadeAAbater;
@@ -262,17 +274,20 @@ export class LoteService {
     hoje: Date = new Date(),
   ): Promise<Lote> {
     if (!observacao || observacao.trim() === "") {
-      throw new Error("Uma observação é obrigatória para a segregação do lote");
+      throw new ErroValidacao("Uma observação é obrigatória para a segregação do lote");
     }
 
     return this.db.transaction(async (tx) => {
+      // FOR UPDATE: a segregação zera o saldo; um consumo concorrente sem o lock
+      // poderia abater de um lote que está sendo retirado de circulação.
       const [atual] = await tx
         .select()
         .from(loteTable)
         .where(eq(loteTable.id, loteId))
-        .limit(1);
+        .limit(1)
+        .for("update");
 
-      if (!atual) throw new Error(`Lote ${loteId} não encontrado`);
+      if (!atual) throw new ErroNaoEncontrado(`Lote ${loteId} não encontrado`);
 
       const saldoAnterior = atual.quantidade;
 

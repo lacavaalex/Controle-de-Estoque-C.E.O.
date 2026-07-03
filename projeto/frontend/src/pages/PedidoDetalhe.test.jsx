@@ -90,6 +90,41 @@ describe("PedidoDetalhe — expedição item a item", () => {
     expect(screen.queryByRole("button", { name: /expedir/i })).not.toBeInTheDocument();
   });
 
+  it("item aguardando reposição mostra Reprocessar habilitado; item já processado fica bloqueado", async () => {
+    obterPedido.mockResolvedValue({
+      ...PEDIDO,
+      status: "aguardando_reposicao",
+      itens: [
+        { id: 201, produtoId: 12, produtoNome: "Luva de procedimento", qtdSolicitada: 4, qtdExpedida: 0, unidade: "caixa", statusItem: "aguardando_reposicao" },
+        { id: 202, produtoId: 13, produtoNome: "Anestésico X", qtdSolicitada: 2, qtdExpedida: 1, unidade: "tubo", statusItem: "atendido_parcial" },
+      ],
+    });
+    const user = userEvent.setup();
+    renderApp(<PedidoDetalhe />, { route: "/pedidos/PED-001", path: "/pedidos/:id" });
+
+    const linhaLuva = (await screen.findByText("Luva de procedimento")).closest("tr");
+    const linhaAnest = screen.getByText("Anestésico X").closest("tr");
+
+    // Sem retirante o Reprocessar ainda fica desabilitado (CEO-267 vale igual).
+    const btnReprocessar = within(linhaLuva).getByRole("button", { name: /reprocessar/i });
+    expect(btnReprocessar).toBeDisabled();
+    await user.type(screen.getByPlaceholderText(/quem retira/i), "Profa. Helena");
+    expect(btnReprocessar).toBeEnabled();
+
+    // Parcial já teve saída física: definitivo, sem reexpedição.
+    expect(within(linhaAnest).getByRole("button", { name: /processado/i })).toBeDisabled();
+
+    // Reprocessar dispara a MESMA expedição FEFO no backend.
+    expedirItem.mockResolvedValue({
+      item: { id: 201, statusItem: "atendido_integral", qtdExpedida: 4 },
+      movimentacoes: ["MOV-010", "MOV-011"],
+      statusPedido: "atendido_parcial",
+    });
+    await user.click(btnReprocessar);
+    await waitFor(() => expect(expedirItem).toHaveBeenCalledWith("PED-001", 201, "Profa. Helena"));
+    await waitFor(() => expect(within(linhaLuva).getByText(/atendido integral/i)).toBeInTheDocument());
+  });
+
   it("mostra erro de expedição sem quebrar a tela", async () => {
     obterPedido.mockResolvedValue(PEDIDO);
     const { ApiError } = await import("../api/client.js");

@@ -84,6 +84,19 @@ class InMemMovimentacaoRepo implements IMovimentacaoRepository {
   async listarPorSetor(setorId: number): Promise<any[]> {
     return this.rows.filter((r) => r.setorOrigemId === setorId || r.setorDestinoId === setorId);
   }
+  // Espelha a semântica SQL do PgMovimentacaoRepo: filtros inclusivos + ordem
+  // por data descendente + limite.
+  async listarPorSetorFiltrado(
+    setorId: number,
+    filtros: { tipo?: string; dataInicio?: Date; dataFim?: Date; limite?: number },
+  ): Promise<any[]> {
+    let r = await this.listarPorSetor(setorId);
+    if (filtros.tipo) r = r.filter((m) => m.tipo === filtros.tipo);
+    if (filtros.dataInicio) r = r.filter((m) => new Date(m.data).getTime() >= filtros.dataInicio!.getTime());
+    if (filtros.dataFim) r = r.filter((m) => new Date(m.data).getTime() <= filtros.dataFim!.getTime());
+    r = r.slice().sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
+    return filtros.limite !== undefined ? r.slice(0, filtros.limite) : r;
+  }
 }
 
 class InMemPedidoRepo implements IPedidoRepository {
@@ -206,6 +219,18 @@ beforeEach(() => {
       status: "atendido_integral",
       itens: [item({ id: 4, pedidoId: "PED-003", produtoId: 1, qtdSolicitada: 2, unidade: "caixa", statusItem: "aguardando_reposicao" })],
     }),
+    // Em processamento: ainda tem item pendente → conta como "pendente" no KPI
+    // (mesmo critério da fila do almoxarife).
+    pedido({
+      id: "PED-004",
+      setorOrigemId: 2,
+      setorDestinoId: 1,
+      status: "em_processamento",
+      itens: [
+        item({ id: 5, pedidoId: "PED-004", produtoId: 2, qtdSolicitada: 3, unidade: "caixa", statusItem: "atendido_integral" }),
+        item({ id: 6, pedidoId: "PED-004", produtoId: 1, qtdSolicitada: 4, unidade: "caixa", statusItem: "pendente" }),
+      ],
+    }),
   ];
 
   const produtoRepo = new InMemProdutoRepo(produtos);
@@ -262,7 +287,8 @@ describe("DashboardService.kpis", () => {
     expect(kpis.produtosCriticos).toBe(1);
     expect(kpis.lotesVencendo30).toBe(1);
     expect(kpis.lotesVencendo60).toBe(2);
-    expect(kpis.pedidosPendentes).toBe(1);
+    // PED-001 (pendente) + PED-004 (em_processamento) — critério da fila.
+    expect(kpis.pedidosPendentes).toBe(2);
   });
 
   it("agrupa demanda represada por produto", async () => {
@@ -345,6 +371,36 @@ describe("DashboardService.consumoMensalSetorFornecedor", () => {
     expect(serieDisp).toBeDefined();
     expect(idxJun).toBeGreaterThanOrEqual(0);
     expect(serieDisp!.valores[idxJun]).toBe(5);
+  });
+
+  it("séries são os setores CADASTRADOS (menos o fornecedor) — sem lista fixa", async () => {
+    const resultado = await service.consumoMensalSetorFornecedor(1, 6, HOJE);
+    // Fixture tem HO(fornecedor), CEO e Dispensação: as séries são exatamente
+    // os dois destinatários — nada de "CME"/"Laboratórios" fantasmas zerados.
+    expect(resultado.setores.map((s) => s.nome).sort()).toEqual(["CEO", "Dispensação"]);
+  });
+
+  it("uma célula nova cadastrada aparece no gráfico automaticamente", async () => {
+    const setores: Setor[] = [
+      { id: 1, nome: "HO", tipo: "almoxarifado", emailInstitucional: null },
+      { id: 2, nome: "CEO", tipo: "destinatario", emailInstitucional: null },
+      { id: 9, nome: "CEO Norte", tipo: "destinatario", emailInstitucional: null }, // célula nova
+    ];
+    const produtoRepo = new InMemProdutoRepo([]);
+    const setorRepo = new InMemSetorRepo(setores);
+    const movRepo = new InMemMovimentacaoRepo([
+      { id: "MOV-101", tipo: "saida", loteId: 1, produtoId: 1, quantidade: -7, setorOrigemId: 1, setorDestinoId: 9, responsavelId: 1, data: new Date("2026-06-10T12:00:00Z") },
+    ]);
+    const svc = new DashboardService(
+      produtoRepo, new InMemLoteRepo([]), new InMemPedidoRepo([]),
+      new EstoqueService(produtoRepo, new InMemLoteRepo([]), setorRepo), setorRepo,
+      movRepo as any,
+    );
+
+    const resultado = await svc.consumoMensalSetorFornecedor(1, 6, HOJE);
+    const serieNova = resultado.setores.find((s) => s.nome === "CEO Norte");
+    expect(serieNova).toBeDefined();
+    expect(serieNova!.valores[resultado.meses.indexOf("2026-06")]).toBe(7);
   });
 });
 

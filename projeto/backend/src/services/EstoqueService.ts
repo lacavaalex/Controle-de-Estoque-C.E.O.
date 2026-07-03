@@ -14,6 +14,7 @@ import {
   compararSeveridade,
   type StatusProduto,
 } from "../domain/estoque.js";
+import { ErroNaoEncontrado } from "../erros.js";
 
 export interface ProdutoComEstoque {
   produtoId: number;
@@ -52,14 +53,26 @@ export class EstoqueService {
     hoje: Date = new Date(),
   ): Promise<ProdutoComEstoque[]> {
     const setor = await this.setorRepo.buscarPorId(setorId);
-    if (setor === null) throw new Error(`Setor ${setorId} não encontrado`);
+    if (setor === null) throw new ErroNaoEncontrado(`Setor ${setorId} não encontrado`);
 
     const incluirExcessivo = setor.tipo === "almoxarifado";
-    const produtos = await this.produtoRepo.listar();
+
+    // Uma query de lotes para o setor inteiro, agrupada por produto em memória
+    // — não uma query por produto do catálogo (N+1 que cresce com o catálogo).
+    const [produtos, lotesDoSetor] = await Promise.all([
+      this.produtoRepo.listar(),
+      this.loteRepo.listarPorSetor(setorId),
+    ]);
+    const lotesPorProduto = new Map<number, Lote[]>();
+    for (const l of lotesDoSetor) {
+      const lista = lotesPorProduto.get(l.produtoId);
+      if (lista) lista.push(l);
+      else lotesPorProduto.set(l.produtoId, [l]);
+    }
 
     let resultado: ProdutoComEstoque[] = [];
     for (const p of produtos) {
-      const lotes = await this.loteRepo.listarPorProdutoSetor(p.id, setorId);
+      const lotes = lotesPorProduto.get(p.id) ?? [];
       resultado.push({
         produtoId: p.id,
         nome: p.nome,
