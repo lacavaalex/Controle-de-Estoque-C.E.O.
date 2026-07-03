@@ -73,6 +73,8 @@ Log de movimentações do setor, mais recentes primeiro.
 ### `GET /dashboard/consumo-mensal?setorId=&meses=` — CEO-249/253
 Consumo mensal por setor de destino, somando as **saídas** do setor fornecedor
 (`setorId`, ex.: HO). `meses` (opcional): 1..24, default 6.
+As séries são **dinâmicas**: todos os setores cadastrados exceto o próprio
+fornecedor — uma célula nova cadastrada aparece no gráfico automaticamente.
 
 **Resposta 200:**
 ```json
