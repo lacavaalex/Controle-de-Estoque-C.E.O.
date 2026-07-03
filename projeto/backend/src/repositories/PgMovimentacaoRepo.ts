@@ -1,5 +1,6 @@
-import { eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
 import type {
+  FiltrosMovimentacao,
   IMovimentacaoRepository,
   NovaMovimentacaoSemId,
 } from "../interfaces/repository-interfaces/IMovimentacaoRepo.js";
@@ -59,5 +60,28 @@ export class PgMovimentacaoRepo implements IMovimentacaoRepository {
           eq(movimentacao.setorDestinoId, setorId),
         ),
       );
+  }
+
+  async listarPorSetorFiltrado(
+    setorId: number,
+    filtros: FiltrosMovimentacao,
+  ): Promise<Movimentacao[]> {
+    const condicoes: SQL[] = [
+      or(
+        eq(movimentacao.setorOrigemId, setorId),
+        eq(movimentacao.setorDestinoId, setorId),
+      )!,
+    ];
+    if (filtros.tipo) condicoes.push(eq(movimentacao.tipo, filtros.tipo));
+    if (filtros.dataInicio) condicoes.push(gte(movimentacao.data, filtros.dataInicio));
+    if (filtros.dataFim) condicoes.push(lte(movimentacao.data, filtros.dataFim));
+
+    const base = this.db
+      .select()
+      .from(movimentacao)
+      .where(and(...condicoes))
+      .orderBy(desc(movimentacao.data));
+
+    return filtros.limite !== undefined ? base.limit(filtros.limite) : base;
   }
 }

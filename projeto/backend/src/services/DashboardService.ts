@@ -99,30 +99,31 @@ export class DashboardService {
         labels.push(`${y}-${m}`);
       }
 
-      // Setores destinatários fixos no gráfico, na ordem definida pelo PO. Se um
-      // não estiver cadastrado, sua série aparece zerada (setorId null) em vez de sumir.
-      const esperado = ["CEO", "CME", "Laboratórios", "Dispensação"];
-
+      // Séries DINÂMICAS: todos os setores cadastrados exceto o próprio
+      // fornecedor. Uma célula nova (novo setor no banco) passa a aparecer no
+      // gráfico automaticamente, sem mudança de código — antes a lista era
+      // hardcoded por nome e uma célula nova simplesmente sumia do consumo.
       const setoresCadastrados = await this.setorRepo.listar();
-
-      const strip = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-      const setores = esperado.map((nome) => {
-        const achado = setoresCadastrados.find((s) => strip(s.nome).includes(strip(nome)));
-        return {
-          setorId: achado ? achado.id : null,
-          nome,
+      const setores = setoresCadastrados
+        .filter((s) => s.id !== setorFornecedorId)
+        .map((s) => ({
+          setorId: s.id as number | null,
+          nome: s.nome,
           valores: Array.from({ length: labels.length }).map(() => 0),
-        };
+        }));
+
+      // Saídas físicas do período, já filtradas por tipo e data no SQL — não
+      // carrega o histórico inteiro para descartar em JS.
+      const inicioJanela = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - (meses - 1), 1));
+      const movimentos = await this.movimentacaoRepo.listarPorSetorFiltrado(setorFornecedorId, {
+        tipo: "saida",
+        dataInicio: inicioJanela,
       });
 
-      // Busca movimentações envolvendo o fornecedor (HO) e soma saídas por destino
-      const movimentos = await this.movimentacaoRepo.listarPorSetor(setorFornecedorId);
-
       for (const mov of movimentos) {
-        // Considera apenas saídas físicas do fornecedor (HO) — tipo 'saida'
+        // Considera apenas saídas cuja ORIGEM física é o fornecedor (o filtro
+        // do repo traz também movimentações em que ele é destino).
         if (mov.setorOrigemId !== setorFornecedorId) continue;
-        if (mov.tipo !== "saida") continue;
 
         const dt = new Date(mov.data);
         const label = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -151,47 +152,27 @@ export class DashboardService {
     tipo?: TipoMovimentacao,
     periodo?: { dataInicio?: Date | undefined; dataFim?: Date | undefined },
   ): Promise<UltimaMovimentacao[]> {
-    const movimentos = await this.movimentacaoRepo.listarPorSetor(setorId);
+    // Filtro, ordenação e limite descem para o SQL (a tabela de movimentações
+    // cresce sem parar; carregar tudo para filtrar em JS não escala).
+    // dataFim inclusiva até o fim do dia — resolvida aqui, o repo é literal.
+    const fim = periodo?.dataFim
+      ? new Date(periodo.dataFim.getTime() + 24 * 60 * 60 * 1000 - 1)
+      : undefined;
+    const filtradas = await this.movimentacaoRepo.listarPorSetorFiltrado(setorId, {
+      ...(tipo !== undefined ? { tipo } : {}),
+      ...(periodo?.dataInicio !== undefined ? { dataInicio: periodo.dataInicio } : {}),
+      ...(fim !== undefined ? { dataFim: fim } : {}),
+      limite,
+    });
 
-    // Filtra por tipo se informado
-    let filtradas = tipo ? movimentos.filter((m) => m.tipo === tipo) : movimentos;
-
-    // Filtra por intervalo de datas (inclusivo) se informado.
-    const inicio = periodo?.dataInicio;
-    const fim = periodo?.dataFim;
-    if (inicio || fim) {
-      const inicioMs = inicio ? inicio.getTime() : -Infinity;
-      // dataFim inclusiva até o fim do dia.
-      const fimMs = fim ? fim.getTime() + 24 * 60 * 60 * 1000 - 1 : Infinity;
-      filtradas = filtradas.filter((m) => {
-        const t = new Date(m.data).getTime();
-        return t >= inicioMs && t <= fimMs;
-      });
-    }
-
-    // Ordena por data descendente (mais recentes primeiro) e limita
-    filtradas = filtradas
-      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
-      .slice(0, limite);
-
-    // Busca nomes de produtos e setores para enriquecer os dados
-    const produtosMap = new Map<number, string>();
-    const setoresMap = new Map<number, string>();
-
-    for (const mov of filtradas) {
-      if (!produtosMap.has(mov.produtoId)) {
-        const prod = await this.produtoRepo.buscarPorId(mov.produtoId);
-        produtosMap.set(mov.produtoId, prod?.nome ?? `Produto #${mov.produtoId}`);
-      }
-      if (!setoresMap.has(mov.setorOrigemId)) {
-        const setor = await this.setorRepo.buscarPorId(mov.setorOrigemId);
-        setoresMap.set(mov.setorOrigemId, setor?.nome ?? `Setor #${mov.setorOrigemId}`);
-      }
-      if (mov.setorDestinoId && !setoresMap.has(mov.setorDestinoId)) {
-        const setor = await this.setorRepo.buscarPorId(mov.setorDestinoId);
-        setoresMap.set(mov.setorDestinoId, setor?.nome ?? `Setor #${mov.setorDestinoId}`);
-      }
-    }
+    // Nomes de produto/setor resolvidos com duas listagens (uma de cada),
+    // não uma busca por linha (N+1).
+    const [produtos, setoresCadastrados] = await Promise.all([
+      this.produtoRepo.listar(),
+      this.setorRepo.listar(),
+    ]);
+    const produtosMap = new Map(produtos.map((p) => [p.id, p.nome]));
+    const setoresMap = new Map(setoresCadastrados.map((s) => [s.id, s.nome]));
 
     return filtradas.map((mov) => ({
       id: mov.id,
@@ -227,26 +208,23 @@ export class DashboardService {
       }
     }
 
-    // Resolve nomes de setor uma única vez (evita N+1 quando o mesmo setor
-    // origina demanda de vários produtos).
-    const nomeSetorCache = new Map<number, string>();
-    const nomeSetor = async (id: number): Promise<string> => {
-      if (!nomeSetorCache.has(id)) {
-        const s = await this.setorRepo.buscarPorId(id);
-        nomeSetorCache.set(id, s?.nome ?? `Setor #${id}`);
-      }
-      return nomeSetorCache.get(id)!;
-    };
+    // Nomes de produto/setor resolvidos com uma listagem de cada — não uma
+    // busca por produto represado (N+1).
+    const [produtos, setoresCadastrados] = await Promise.all([
+      this.produtoRepo.listar(),
+      this.setorRepo.listar(),
+    ]);
+    const nomeProduto = new Map(produtos.map((p) => [p.id, p.nome]));
+    const nomeSetor = new Map(setoresCadastrados.map((s) => [s.id, s.nome]));
 
     const resultado: DemandaRepresadaItem[] = [];
     for (const [produtoId, dados] of agrupado) {
-      const produto = await this.produtoRepo.buscarPorId(produtoId);
-      const setoresEnvolvidos = (
-        await Promise.all([...dados.setoresOrigem].map(nomeSetor))
-      ).sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const setoresEnvolvidos = [...dados.setoresOrigem]
+        .map((id) => nomeSetor.get(id) ?? `Setor #${id}`)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
       resultado.push({
         produtoId,
-        nome: produto?.nome ?? `Produto #${produtoId}`,
+        nome: nomeProduto.get(produtoId) ?? `Produto #${produtoId}`,
         qtdSolicitadaTotal: dados.qtdSolicitadaTotal,
         numPedidos: dados.pedidos.size,
         setoresEnvolvidos,
