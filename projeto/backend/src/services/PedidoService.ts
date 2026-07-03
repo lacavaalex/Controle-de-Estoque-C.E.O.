@@ -25,6 +25,7 @@ import {
   validarItensNovoPedido,
 } from "../domain/pedido.js";
 import type { IPedidoRepository, PedidoComItens } from "../interfaces/repository-interfaces/IPedidoRepo.js";
+import { ErroConflito, ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -62,16 +63,16 @@ export class PedidoService {
 
   async criar(dados: DadosNovoPedido): Promise<PedidoComItens> {
     if (!dados.justificativa || dados.justificativa.trim().length < 10) {
-      throw new Error("Justificativa deve ter ao menos 10 caracteres (RN09)");
+      throw new ErroValidacao("Justificativa deve ter ao menos 10 caracteres (RN09)");
     }
     if (!dados.itens || dados.itens.length === 0) {
-      throw new Error("Pedido deve ter ao menos um item (RN09)");
+      throw new ErroValidacao("Pedido deve ter ao menos um item (RN09)");
     }
     if (!Number.isInteger(dados.setorOrigemId) || !Number.isInteger(dados.setorDestinoId)) {
-      throw new Error("setorOrigemId e setorDestinoId devem ser inteiros válidos");
+      throw new ErroValidacao("setorOrigemId e setorDestinoId devem ser inteiros válidos");
     }
     if (dados.setorOrigemId === dados.setorDestinoId) {
-      throw new Error("Setor de origem e destino não podem ser o mesmo");
+      throw new ErroValidacao("Setor de origem e destino não podem ser o mesmo");
     }
 
     // RN09/INV07 — validação dos itens (compartilhada com a promoção de rascunho).
@@ -115,7 +116,7 @@ export class PedidoService {
   ): Promise<ResultadoExpedicao> {
     const retirante = retiradoPor?.trim();
     if (!retirante || retirante.length < 2) {
-      throw new Error("Informe quem está retirando o material (retiradoPor) — RN11/CEO-267");
+      throw new ErroValidacao("Informe quem está retirando o material (retiradoPor) — RN11/CEO-267");
     }
     return this.db.transaction(async (tx) => {
       // 1. Carrega pedido + item, com locks de leitura coerentes na transação.
@@ -124,23 +125,23 @@ export class PedidoService {
         .from(pedidoTable)
         .where(eq(pedidoTable.id, pedidoId))
         .limit(1);
-      if (!pedido) throw new Error(`Pedido ${pedidoId} não encontrado`);
+      if (!pedido) throw new ErroNaoEncontrado(`Pedido ${pedidoId} não encontrado`);
 
       const [item] = await tx
         .select()
         .from(itemTable)
         .where(and(eq(itemTable.id, itemId), eq(itemTable.pedidoId, pedidoId)))
         .limit(1);
-      if (!item) throw new Error(`Item ${itemId} não encontrado no pedido ${pedidoId}`);
+      if (!item) throw new ErroNaoEncontrado(`Item ${itemId} não encontrado no pedido ${pedidoId}`);
       // 'pendente' é a fila normal; 'aguardando_reposicao' é demanda represada
       // (nada saiu, qtdExpedida=0, sem movimentações) e pode ser REPROCESSADA
       // após a entrada de lote — é o fechamento do ciclo RN16/CEO-253. Estados
       // com saída física (integral/parcial) ou recusa não são reexpedíveis.
       if (item.statusItem !== "pendente" && item.statusItem !== "aguardando_reposicao") {
-        throw new Error(`Item ${itemId} já foi processado (status ${item.statusItem})`);
+        throw new ErroConflito(`Item ${itemId} já foi processado (status ${item.statusItem})`);
       }
       if (item.produtoId === null) {
-        throw new Error("Item de descrição livre não pode ser expedido (sem lote no catálogo)");
+        throw new ErroValidacao("Item de descrição livre não pode ser expedido (sem lote no catálogo)");
       }
 
       // Direção física (RN19/INV09): bens saem do HO (= pedido.setorDestinoId)
