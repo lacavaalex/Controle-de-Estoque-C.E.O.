@@ -8,7 +8,7 @@ import type { Usuario, Perfil } from "../entities/index.js";
 import { gerarHashSenha, verificarSenha } from "../auth/senha.js";
 import { assinarToken } from "../auth/jwt.js";
 import { podeProvisionarUsuario, type Identidade } from "../auth/rbac.js";
-import { ErroAcessoNegado, ErroNaoAutenticado, ErroValidacao } from "../erros.js";
+import { ErroAcessoNegado, ErroNaoAutenticado, ErroNaoEncontrado, ErroValidacao } from "../erros.js";
 
 export interface DadosLogin {
   email: string;
@@ -110,7 +110,7 @@ export class AuthService {
     const idUsuario = autor.usuarioId;
 
     const usuario = await this.usuarioRepo.buscarPorId(Number(idUsuario));
-    if (!usuario) throw new Error("Usuário não encontrado");
+    if (!usuario) throw new ErroNaoEncontrado("Usuário não encontrado");
 
     const senhaHash = await gerarHashSenha(novaSenha);
 
