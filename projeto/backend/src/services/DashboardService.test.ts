@@ -206,6 +206,18 @@ beforeEach(() => {
       status: "atendido_integral",
       itens: [item({ id: 4, pedidoId: "PED-003", produtoId: 1, qtdSolicitada: 2, unidade: "caixa", statusItem: "aguardando_reposicao" })],
     }),
+    // Em processamento: ainda tem item pendente → conta como "pendente" no KPI
+    // (mesmo critério da fila do almoxarife).
+    pedido({
+      id: "PED-004",
+      setorOrigemId: 2,
+      setorDestinoId: 1,
+      status: "em_processamento",
+      itens: [
+        item({ id: 5, pedidoId: "PED-004", produtoId: 2, qtdSolicitada: 3, unidade: "caixa", statusItem: "atendido_integral" }),
+        item({ id: 6, pedidoId: "PED-004", produtoId: 1, qtdSolicitada: 4, unidade: "caixa", statusItem: "pendente" }),
+      ],
+    }),
   ];
 
   const produtoRepo = new InMemProdutoRepo(produtos);
@@ -262,7 +274,8 @@ describe("DashboardService.kpis", () => {
     expect(kpis.produtosCriticos).toBe(1);
     expect(kpis.lotesVencendo30).toBe(1);
     expect(kpis.lotesVencendo60).toBe(2);
-    expect(kpis.pedidosPendentes).toBe(1);
+    // PED-001 (pendente) + PED-004 (em_processamento) — critério da fila.
+    expect(kpis.pedidosPendentes).toBe(2);
   });
 
   it("agrupa demanda represada por produto", async () => {

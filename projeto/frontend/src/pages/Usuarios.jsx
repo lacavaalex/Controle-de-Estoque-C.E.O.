@@ -57,7 +57,7 @@ export default function Usuarios() {
       // Limpa o formulário
       setNome(''); setEmail(''); setCargo('');
     } catch (err) {
-      setErro(err.response?.data?.mensagem || "Erro ao provisionar usuário");
+      setErro(err?.message || "Erro ao provisionar usuário");
     } finally {
       setCarregando(false);
     }

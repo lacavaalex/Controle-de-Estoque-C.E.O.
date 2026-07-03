@@ -24,7 +24,7 @@ export default function NovoLote({ produtoId, onSuccess, onCancel }) {
     setErro(null);
 
     if (!form.numeroLote || !form.validade || !form.quantidade) {
-      setErro(new Error("Número do lote, validade e quantidade total são obrigatórios."));
+      setErro("Número do lote, validade e quantidade total são obrigatórios.");
       return;
     }
 
@@ -52,7 +52,8 @@ export default function NovoLote({ produtoId, onSuccess, onCancel }) {
       
       if (onSuccess) onSuccess();
     } catch (err) {
-      setErro(err.response?.data?.mensagem || err.message || "Erro ao registrar lote");
+      // ApiError do client já traz a mensagem do backend em .message.
+      setErro(err?.message || "Erro ao registrar lote");
     } finally {
       setLoading(false);
     }
@@ -62,7 +63,7 @@ export default function NovoLote({ produtoId, onSuccess, onCancel }) {
     <div className="panel" style={{ padding: "var(--sp-4)", marginTop: "var(--sp-4)" }}>
       <h3 style={{ marginBottom: "var(--sp-3)" }}>Registrar Entrada de Lote</h3>
       
-      {erro && <div style={{ marginBottom: "var(--sp-3)", color: "red" }}>{erro.toString()}</div>}
+      {erro && <div className="alert alert-danger" style={{ marginBottom: "var(--sp-3)" }}>{erro}</div>}
 
       <form onSubmit={handleSubmit}>
         <div className="row" style={{ flexWrap: "wrap", marginBottom: "var(--sp-3)" }}>

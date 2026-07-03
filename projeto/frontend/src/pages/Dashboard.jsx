@@ -82,7 +82,7 @@ export default function Dashboard() {
             <Kpi label="Produtos cadastrados" value={d.totalProdutos ?? 0} tone="neutral" to="/estoque" />
             <Kpi label="Produtos críticos" value={d.produtosCriticos ?? 0} tone="danger" to="/estoque" hint="abaixo do mínimo" />
             <Kpi label="Lotes vencendo (30d)" value={d.lotesVencendo30 ?? 0} tone="warn" hint={`${d.lotesVencendo60 ?? 0} em 60 dias`} />
-            <Kpi label="Pedidos pendentes" value={d.pedidosPendentes ?? 0} tone="info" to="/pedidos" />
+            <Kpi label="Pedidos pendentes" value={d.pedidosPendentes ?? 0} tone="info" to="/pedidos" hint="inclui em processamento" />
           </div>
 
           {/* Demanda represada */}
