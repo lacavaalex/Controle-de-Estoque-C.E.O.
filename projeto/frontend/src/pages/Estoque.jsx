@@ -13,7 +13,191 @@ import {
 } from "../api/estoque.js";
 import { CATEGORIAS, STATUS_ESTOQUE, PERFIL } from "../api/constants.js";
 import { PageHead, StatusEstoque, TableSkeleton, EmptyState, AsyncBoundary } from "../app/ui.jsx";
+import { formatarData } from "../app/datas.js";
 import NovoLote from "../components/NovoLote.jsx";
+
+// Sub-tabela de lotes de um produto expandido + ações de consumo/recontagem/
+// segregação. Componente de MÓDULO de propósito: definido dentro de Estoque,
+// o React o trataria como um tipo novo a cada render do pai e o remontaria —
+// refazendo o fetch dos lotes a cada tecla digitada nos filtros.
+// `onChanged` avisa o pai para recarregar o agregado após cada mutação.
+function DetalheLotes({ produtoId, setorId, onChanged }) {
+  const [exibirNovoLote, setExibirNovoLote] = useState(false);
+  const lotesReq = useFetch(
+    () => lotesDoProduto(produtoId, setorId, true),
+    [produtoId, setorId]
+  );
+
+  const lotes = (lotesReq.data ?? []).filter(l => l.estado !== 'segregado');
+
+  function aposMutacao() {
+    lotesReq.reload();
+    onChanged();
+  }
+
+  // Lê uma quantidade inteira via prompt; null se cancelado ou inválido.
+  // Number("abc") é NaN e Number.isInteger barra NaN/floats aqui na origem.
+  function perguntarInteiro(mensagem, minimo) {
+    const resposta = prompt(mensagem);
+    if (resposta === null || resposta.trim() === "") return null;
+    const n = Number(resposta);
+    if (!Number.isInteger(n) || n < minimo) {
+      alert(`Informe um número inteiro ${minimo === 0 ? "maior ou igual a zero" : "maior que zero"}.`);
+      return null;
+    }
+    return n;
+  }
+
+  // US-EP03-03 (CEO-238) — Trata o clique de consumo clínico
+  async function handleConsumo(loteId) {
+    const qtd = perguntarInteiro("Quantas unidades foram consumidas na clínica?", 1);
+    if (qtd === null) return;
+    const obs = prompt("Observação (Opcional):", "Uso clínico padrão");
+
+    try {
+      await registrarConsumoLote(loteId, qtd, obs);
+      alert("Consumo clínico registrado com sucesso!");
+      aposMutacao();
+    } catch (err) {
+      // ApiError do client traz a mensagem do backend em .message
+      // (ex.: "Estoque insuficiente. Saldo atual: 3").
+      alert(err?.message || "Erro ao registrar consumo");
+    }
+  }
+
+  // US-EP03-04 (CEO-239) — Trata o clique de recontagem física de inventário
+  async function handleAjuste(loteId) {
+    const qtd = perguntarInteiro("Qual a nova contagem física absoluta deste lote?", 0);
+    if (qtd === null) return;
+    const obs = prompt("Observação / Justificativa (Obrigatório):");
+    if (!obs || obs.trim() === "") {
+      alert("Justificativa é obrigatória para ajustes de recontagem!");
+      return;
+    }
+
+    try {
+      await ajustarSaldoLote(loteId, qtd, obs);
+      alert("Recontagem de estoque registrada!");
+      aposMutacao();
+    } catch (err) {
+      alert(err?.message || "Erro ao ajustar inventário");
+    }
+  }
+
+  async function handleSegregar(loteId) {
+    const obs = prompt("Justificativa para a segregação do lote (Obrigatório):", "Material vencido identificado na recontagem");
+    if (!obs || obs.trim() === "") {
+      alert("É obrigatório informar o motivo da segregação!");
+      return;
+    }
+
+    try {
+      await segregarLote(loteId, obs);
+      alert("Lote enviado para a sala de biossegurança (segregado)!");
+      aposMutacao();
+    } catch (err) {
+      alert(err?.message || "Erro ao segregar lote");
+    }
+  }
+
+  if (lotesReq.loading) {
+    return (
+      <tr>
+        <td colSpan="5" style={{ padding: "var(--sp-4)", color: "var(--ink-3)", textAlign: "center" }}>
+          Carregando lotes ativos...
+        </td>
+      </tr>
+    );
+  }
+
+  return (
+    <tr style={{ backgroundColor: 'var(--surface-2)' }}>
+      <td colSpan="5" style={{ padding: 'var(--sp-4)' }}>
+        <div style={{ borderLeft: '3px solid var(--ufpe-bordo)', paddingLeft: 'var(--sp-3)' }}>
+
+          {/* Cabeçalho flexível com o título e o botão */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: "var(--sp-2)" }}>
+            <h4 style={{ color: "var(--ink)", fontSize: "var(--fs-14)", margin: 0 }}>
+              Lotes Ativos no Setor
+            </h4>
+            {/* Botão para abrir o formulário */}
+            {!exibirNovoLote && (
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => setExibirNovoLote(true)}
+              >
+                + Novo Lote
+              </button>
+            )}
+          </div>
+
+          {/* Renderização condicional do formulário */}
+          {exibirNovoLote && (
+            <NovoLote
+              produtoId={produtoId}
+              onSuccess={() => {
+                setExibirNovoLote(false);
+                aposMutacao();
+              }}
+              onCancel={() => setExibirNovoLote(false)}
+            />
+          )}
+
+          {lotes.length === 0 && !exibirNovoLote ? (
+            <p style={{ color: "var(--ink-3)", margin: 0, marginTop: "var(--sp-2)" }}>Nenhum lote ativo encontrado para este setor.</p>
+          ) : (
+            !exibirNovoLote && (
+              <table style={{ width: "100%", fontSize: "var(--fs-13)", marginTop: "var(--sp-2)" }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid var(--line)" }}>
+                    <th style={{ textAlign: "left" }}>Nº Lote</th>
+                    <th style={{ textAlign: "left" }}>Validade</th>
+                    <th className="num" style={{ textAlign: "right" }}>Qtd. Atual</th>
+                    <th className="num" style={{ textAlign: "right", paddingRight: "10px" }}>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lotes.map((l) => (
+                    <tr key={l.id} style={{ borderBottom: "1px solid var(--line)" }}>
+                      <td style={{ padding: "8px 0" }}><code>{l.numeroLote}</code></td>
+                      <td>{formatarData(l.validade)}</td>
+                      <td className="num" style={{ textAlign: "right" }}><strong>{l.quantidade}</strong></td>
+                      <td className="num" style={{ textAlign: "right" }}>
+                        <button
+                          className="btn btn-sm btn-secondary"
+                          style={{ marginRight: "5px", padding: "2px 8px" }}
+                          onClick={(e) => { e.stopPropagation(); handleConsumo(l.id); }}
+                        >
+                          Consumo
+                        </button>
+                        <button
+                          className="btn btn-sm btn-secondary"
+                          style={{ padding: "2px 8px" }}
+                          onClick={(e) => { e.stopPropagation(); handleAjuste(l.id); }}
+                        >
+                          Recontar
+                        </button>
+                        {l.estadoValidade === "vencido" && (
+                          <button
+                            className="btn btn-sm btn-danger"
+                            style={{ marginLeft: "5px", padding: "2px 8px" }}
+                            onClick={(e) => { e.stopPropagation(); handleSegregar(l.id); }}
+                          >
+                            Segregar
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 export default function Estoque() {
   const { user } = useAuth();
@@ -66,166 +250,6 @@ export default function Estoque() {
     () => setores.find((s) => String(s.id) === String(setorId))?.nome,
     [setores, setorId],
   );
-
-  // US-EP03-03 (CEO-238) — Trata o clique de consumo clínico
-  async function handleConsumo(loteId) {
-    const qtd = prompt("Quantas unidades foram consumidas na clínica?");
-    if (!qtd) return;
-    const obs = prompt("Observação (Opcional):", "Uso clínico padrão");
-    
-    try {
-      await registrarConsumoLote(loteId, Number(qtd), obs);
-      alert("Consumo clínico registrado com sucesso!");
-      itensReq.reload(); 
-    } catch (err) {
-      alert(err.response?.data?.mensagem || "Erro ao registrar consumo");
-    }
-  }
-
-  // US-EP03-04 (CEO-239) — Trata o clique de recontagem física de inventário
-  async function handleAjuste(loteId) {
-    const qtd = prompt("Qual a nova contagem física absoluta deste lote?");
-    if (qtd === null || qtd.trim() === "") return;
-    const obs = prompt("Observação / Justificativa (Obrigatório):");
-    if (!obs || obs.trim() === "") {
-      alert("Justificativa é obrigatória para ajustes de recontagem!");
-      return;
-    }
-
-    try {
-      await ajustarSaldoLote(loteId, Number(qtd), obs);
-      alert("Recontagem de estoque registrada!");
-      itensReq.reload();
-    } catch (err) {
-      alert(err.response?.data?.mensagem || "Erro ao ajustar inventário");
-    }
-  }
-
-  // Componente que renderiza os lotes reais filhos sob a linha pai correspondente
-  function DetalheLotes({ produtoId, setorId }) {
-    const [exibirNovoLote, setExibirNovoLote] = useState(false);
-    const lotesReq = useFetch(
-      () => lotesDoProduto(produtoId, setorId, true),
-      [produtoId, setorId]
-    );
-
-    const lotes = (lotesReq.data ?? []).filter(l => l.estado !== 'segregado');
-
-    if (lotesReq.loading) {
-      return (
-        <tr>
-          <td colSpan="5" style={{ padding: "var(--sp-4)", color: "var(--ink-3)", textAlign: "center" }}>
-            Carregando lotes ativos...
-          </td>
-        </tr>
-      );
-    }
-
-    return (
-      <tr style={{ backgroundColor: 'var(--surface-2)' }}>
-        <td colSpan="5" style={{ padding: 'var(--sp-4)' }}>
-          <div style={{ borderLeft: '3px solid var(--ufpe-bordo)', paddingLeft: 'var(--sp-3)' }}>
-            
-            {/* Cabeçalho flexível com o título e o botão */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: "var(--sp-2)" }}>
-              <h4 style={{ color: "var(--ink)", fontSize: "var(--fs-14)", margin: 0 }}>
-                Lotes Ativos no Setor
-              </h4>
-              {/* Botão para abrir o formulário */}
-              {!exibirNovoLote && (
-                <button 
-                  className="btn btn-sm btn-primary" 
-                  onClick={() => setExibirNovoLote(true)}
-                >
-                  + Novo Lote
-                </button>
-              )}
-            </div>
-
-            {/* Renderização condicional do formulário */}
-            {exibirNovoLote && (
-              <NovoLote 
-                produtoId={produtoId} 
-                onSuccess={() => {
-                  setExibirNovoLote(false);
-                  lotesReq.reload();
-                  itensReq.reload();
-                }}
-                onCancel={() => setExibirNovoLote(false)}
-              />
-            )}
-
-            {lotes.length === 0 && !exibirNovoLote ? (
-              <p style={{ color: "var(--ink-3)", margin: 0, marginTop: "var(--sp-2)" }}>Nenhum lote ativo encontrado para este setor.</p>
-            ) : (
-              !exibirNovoLote && (
-                <table style={{ width: "100%", fontSize: "var(--fs-13)", marginTop: "var(--sp-2)" }}>
-                  <thead>
-                    <tr style={{ borderBottom: "1px solid var(--line)" }}>
-                      <th style={{ textAlign: "left" }}>Nº Lote</th>
-                      <th style={{ textAlign: "left" }}>Validade</th>
-                      <th className="num" style={{ textAlign: "right" }}>Qtd. Atual</th>
-                      <th className="num" style={{ textAlign: "right", paddingRight: "10px" }}>Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lotes.map((l) => (
-                      <tr key={l.id} style={{ borderBottom: "1px solid var(--line)" }}>
-                        <td style={{ padding: "8px 0" }}><code>{l.numeroLote}</code></td>
-                        <td>{new Date(l.validade).toLocaleDateString("pt-BR")}</td>
-                        <td className="num" style={{ textAlign: "right" }}><strong>{l.quantidade}</strong></td>
-                        <td className="num" style={{ textAlign: "right" }}>
-                          <button 
-                            className="btn btn-sm btn-secondary" 
-                            style={{ marginRight: "5px", padding: "2px 8px" }} 
-                            onClick={(e) => { e.stopPropagation(); handleConsumo(l.id); }}
-                          >
-                            Consumo
-                          </button>
-                          <button 
-                            className="btn btn-sm btn-secondary"
-                            style={{ padding: "2px 8px" }}
-                            onClick={(e) => { e.stopPropagation(); handleAjuste(l.id); }}
-                          >
-                            Recontar
-                          </button>
-                          {l.estadoValidade === "vencido" && (
-                            <button 
-                              className="btn btn-sm btn-danger" 
-                              style={{ marginLeft: "5px", padding: "2px 8px" }}
-                              onClick={(e) => { e.stopPropagation(); handleSegregar(l.id); }}
-                            >
-                              Segregar
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )
-            )}
-          </div>
-        </td>
-      </tr>
-    );
-  }
-
-  async function handleSegregar(loteId) {
-    const obs = prompt("Justificativa para a segregação do lote (Obrigatório):", "Material vencido identificado na recontagem");
-    if (!obs || obs.trim() === "") {
-      alert("É obrigatório informar o motivo da segregação!");
-      return;
-    }
-
-    try {
-      await segregarLote(loteId, obs);
-      alert("Lote enviado para a sala de biossegurança (segregado)!");
-      itensReq.reload();
-    } catch (err) {
-      alert(err.response?.data?.mensagem || "Erro ao segregar lote");
-    }
-  }
 
   return (
     <div>
@@ -341,7 +365,7 @@ export default function Estoque() {
                           {!ehSolicitante && <td><StatusEstoque status={p.status} /></td>}
                         </tr>
                         {estaExpandido && !ehSolicitante && (
-                          <DetalheLotes produtoId={p.produtoId} setorId={setorId} />
+                          <DetalheLotes produtoId={p.produtoId} setorId={setorId} onChanged={itensReq.reload} />
                         )}
                       </Fragment>
                     );
@@ -393,7 +417,7 @@ export default function Estoque() {
                      <tr key={l.id}>
                        <td>{l.produtoNome}</td>
                        <td><code>{l.numeroLote}</code></td>
-                       <td>{l.dataSegregacao ? new Date(l.dataSegregacao).toLocaleDateString("pt-BR") : "-"}</td>
+                       <td>{formatarData(l.dataSegregacao)}</td>
                        <td className="num">{l.quantidade}</td>
                        <td className="text-2" style={{ maxWidth: "250px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={l.observacaoSegregacao}>
                          {l.observacaoSegregacao || "-"}

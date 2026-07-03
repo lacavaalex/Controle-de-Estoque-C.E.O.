@@ -34,7 +34,7 @@ export default function TrocarSenha() {
       }, 1500);
 
     } catch (err) {
-      setErro(err.response?.data?.mensagem || "Erro ao atualizar a senha.");
+      setErro(err?.message || "Erro ao atualizar a senha.");
     }
   }
 

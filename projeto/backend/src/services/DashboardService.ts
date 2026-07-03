@@ -68,7 +68,12 @@ export class DashboardService {
       produtosCriticos: estoque.filter((p) => p.status === "critico").length,
       lotesVencendo30: contarLotesVencendo(lotes, hoje, 30),
       lotesVencendo60: contarLotesVencendo(lotes, hoje, 60),
-      pedidosPendentes: pedidos.filter((p) => p.status === "pendente").length,
+      // "Pendentes" = com trabalho por fazer, mesmo critério da fila do
+      // almoxarife (listarPendentes): pendente + em_processamento. Contar só
+      // 'pendente' fazia o KPI divergir da fila assim que um item era expedido.
+      pedidosPendentes: pedidos.filter(
+        (p) => p.status === "pendente" || p.status === "em_processamento",
+      ).length,
       demandaRepresada: await this.enriquecerDemandaRepresada(pedidos),
     };
   }
