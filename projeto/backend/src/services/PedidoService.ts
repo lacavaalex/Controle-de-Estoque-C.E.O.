@@ -132,7 +132,11 @@ export class PedidoService {
         .where(and(eq(itemTable.id, itemId), eq(itemTable.pedidoId, pedidoId)))
         .limit(1);
       if (!item) throw new Error(`Item ${itemId} não encontrado no pedido ${pedidoId}`);
-      if (item.statusItem !== "pendente") {
+      // 'pendente' é a fila normal; 'aguardando_reposicao' é demanda represada
+      // (nada saiu, qtdExpedida=0, sem movimentações) e pode ser REPROCESSADA
+      // após a entrada de lote — é o fechamento do ciclo RN16/CEO-253. Estados
+      // com saída física (integral/parcial) ou recusa não são reexpedíveis.
+      if (item.statusItem !== "pendente" && item.statusItem !== "aguardando_reposicao") {
         throw new Error(`Item ${itemId} já foi processado (status ${item.statusItem})`);
       }
       if (item.produtoId === null) {
