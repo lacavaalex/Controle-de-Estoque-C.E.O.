@@ -86,7 +86,14 @@ export default function Dashboard() {
           </div>
 
           {/* Demanda represada */}
-          <h3 style={{ margin: "var(--sp-6) 0 var(--sp-3)" }}>Demanda represada</h3>
+          <div className="mov-head">
+            <h3 style={{ margin: "var(--sp-6) 0 var(--sp-3)" }}>Demanda represada</h3>
+            {d.demandaRepresada?.length > 0 && (
+              <Link to="/pedidos" state={{ statusFiltro: "aguardando_reposicao" }} className="mov-vertodas">
+                Ver pedidos aguardando →
+              </Link>
+            )}
+          </div>
           {!d.demandaRepresada?.length ? (
             <div className="panel"><div className="empty"><h4>Sem demanda represada</h4><p>Nenhum item aguardando reposição no momento.</p></div></div>
           ) : (

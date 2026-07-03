@@ -131,8 +131,21 @@ export default function PedidoDetalhe() {
             <tbody>
               {pedido.itens.map((it) => {
                 const st = itemState[it.id] || {};
-                const finalizado = it.statusItem === "atendido_integral";
                 const livre = !it.produtoId && it.descricaoLivre; // linha livre não expede direto
+                // Reprocessável: demanda represada (nada saiu) — pode tentar de
+                // novo após reposição de estoque. Estados com saída física ou
+                // recusa são definitivos e o backend rejeita reexpedição.
+                const aguardando = it.statusItem === "aguardando_reposicao";
+                const processavel = it.statusItem === "pendente" || aguardando;
+                const rotuloBotao = st.loading
+                  ? "Expedindo…"
+                  : it.statusItem === "atendido_integral"
+                    ? "Atendido"
+                    : aguardando
+                      ? "Reprocessar"
+                      : processavel
+                        ? "Expedir"
+                        : "Processado";
                 return (
                   <tr key={it.id} className={st.justMoved ? "row-moved" : ""}>
                     <td>
@@ -150,11 +163,17 @@ export default function PedidoDetalhe() {
                       <td className="num">
                         <button
                           className="btn btn-primary btn-sm"
-                          disabled={st.loading || finalizado || livre || !retiranteOk}
-                          title={livre ? "Linha livre precisa virar produto antes de expedir" : finalizado ? "Item já atendido" : !retiranteOk ? "Informe quem está retirando o material" : "Expedir por FEFO"}
+                          disabled={st.loading || !processavel || livre || !retiranteOk}
+                          title={
+                            livre ? "Linha livre precisa virar produto antes de expedir"
+                            : !processavel ? "Item já processado"
+                            : !retiranteOk ? "Informe quem está retirando o material"
+                            : aguardando ? "Tentar expedir de novo — o estoque pode ter sido reposto"
+                            : "Expedir por FEFO"
+                          }
                           onClick={() => expedir(it.id)}
                         >
-                          {st.loading ? "Expedindo…" : finalizado ? "Atendido" : "Expedir"}
+                          {rotuloBotao}
                         </button>
                       </td>
                     )}

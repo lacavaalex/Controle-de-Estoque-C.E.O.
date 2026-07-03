@@ -92,12 +92,18 @@ export class PedidoController {
 
   async listar(req: Request, res: Response): Promise<Response> {
     const id = req.identidade!;
+    // ?status= — as abas da página Pedidos mandam este filtro desde o CEO-247,
+    // mas ele era ignorado aqui (as abas não filtravam nada).
+    const status = typeof req.query.status === "string" ? req.query.status : undefined;
     try {
       let pedidos;
       if (podeProcessarPedidos(id)) {
         pedidos = await this.pedidoService.listarTodos();
       } else {
         pedidos = await this.pedidoService.listarPorSetor(id.setorId);
+      }
+      if (status) {
+        pedidos = pedidos.filter((p) => p.status === status);
       }
       return res.status(200).json({ pedidos });
     } catch (error) {
